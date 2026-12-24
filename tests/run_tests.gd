@@ -270,6 +270,7 @@ func _init() -> void:
 	_check(_hash(mex) != _hash(a) and _hash(mex) != _hash(s), "mexico theme differs from city and suburb")
 	var mex_houses := 0
 	var mex_builds := 0
+	_check(_hash(mex) == 3598521703, "mexico seed 42 layout is pinned")
 	var mex_tallest := 0.0
 	for sp in mex:
 		if sp.k == "house":
