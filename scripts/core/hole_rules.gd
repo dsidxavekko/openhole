@@ -155,6 +155,30 @@ static func can_shift_dive(me_r: float, target_r: float, dist: float) -> bool:
 	return target_r > me_r * EAT_HOLE_RATIO and dist < 9.0 + target_r * 1.5
 
 
+# --- Leader crown ------------------------------------------------------------
+
+## Match seconds before the first crown appears.
+const CROWN_MIN_TIME := 20.0
+## A hole needs at least this many points to be called the leader.
+const CROWN_MIN_POINTS := 300
+## How far ahead a challenger must be to take the crown, so it does not flicker.
+const CROWN_MARGIN := 0.05
+## Share of the point gap paid for eating the leader. Must stay below 1, so the
+## bounty alone never lifts the player above the leader's points.
+const BOUNTY_SHARE := 0.3
+
+
+## Whether a hole with `challenger` points takes the crown from a holder with
+## `holder` points (0 when nobody wears it).
+static func takes_crown(challenger: int, holder: int) -> bool:
+	return challenger >= CROWN_MIN_POINTS and challenger > holder * (1.0 + CROWN_MARGIN)
+
+
+## Extra points for eating the leader, from the points both had before the bite.
+static func bounty(eater_points: int, leader_points: int) -> int:
+	return int(maxi(leader_points - eater_points, 0) * BOUNTY_SHARE)
+
+
 # --- Battle zone -------------------------------------------------------------
 
 ## Margin kept inside the zone edge for bot targets and bonuses.

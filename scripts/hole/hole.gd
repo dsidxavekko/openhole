@@ -8,6 +8,10 @@ signal leveled_up(level: int)
 const WELL_DEPTH := 10.0
 const WELL_SHADER := preload("res://scripts/hole/well.gdshader")
 const COMBO_WINDOW := 1.0
+const CROWN_COLOR := Color("ffd23f")
+## Crown outline in label pixels around the label centre, y up.
+const CROWN_SHAPE: Array[Vector2] = [Vector2(-40, 50), Vector2(40, 50), Vector2(48, 100),
+	Vector2(22, 76), Vector2(0, 108), Vector2(-22, 76), Vector2(-48, 100)]
 
 var hole_name := ""
 var color := Color.WHITE
@@ -27,6 +31,8 @@ var powerups_taken := 0
 var shift_cooldown := 0.0
 var shifts_used := 0
 var holes_eaten_shifted := 0
+## Crowned holes swallowed (counted for the player only).
+var leaders_eaten := 0
 ## Seconds left of a quick resize (Shift start and end are near-instant).
 var _fast_resize := 0.0
 ## Rim pattern id for the ground shader (Skins.Pattern).
@@ -39,6 +45,9 @@ var controller: RefCounted = null
 
 var _well_mesh: MeshInstance3D
 var _label: Label3D
+var _crown: MeshInstance3D
+## One mesh and material for every crown.
+static var _crown_mesh: ArrayMesh
 var _ring: MeshInstance3D
 ## Second, outer ring shown only while shifted.
 var _ring2: MeshInstance3D
@@ -293,3 +302,60 @@ func _apply_radius() -> void:
 	_well_mesh.position.y = -WELL_DEPTH / 2.0 - 0.01
 	_label.position = Vector3(0, 1.2 + radius * 0.4, 0)
 	_label.pixel_size = 0.006 * (1.0 + radius * 0.35)
+	_place_crown()
+
+
+## Shows or hides the leader's crown above the name.
+func set_crown(on: bool) -> void:
+	if on and _crown == null:
+		_crown = MeshInstance3D.new()
+		_crown.mesh = _shared_crown_mesh()
+		_crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_crown)
+		_place_crown()
+	if _crown:
+		_crown.visible = on
+
+
+func has_crown() -> bool:
+	return _crown != null and _crown.visible
+
+
+func _place_crown() -> void:
+	if _crown:
+		_crown.position = _label.position
+		_crown.scale = Vector3.ONE * _label.pixel_size
+
+
+## A flat billboard: a dark rim, then the gold fill drawn over it.
+static func _shared_crown_mesh() -> ArrayMesh:
+	if _crown_mesh:
+		return _crown_mesh
+	var fill := PackedVector2Array(CROWN_SHAPE)
+	var rim: PackedVector2Array = Geometry2D.offset_polygon(fill, 7.0)[0]
+	var verts := PackedVector3Array()
+	var colors := PackedColorArray()
+	for layer in [[rim, Color(0.1, 0.07, 0.0)], [fill, CROWN_COLOR]]:
+		var shape: PackedVector2Array = layer[0]
+		for i in Geometry2D.triangulate_polygon(shape):
+			verts.append(Vector3(shape[i].x, shape[i].y, 0.0))
+			colors.append(layer[1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	# Drawn with the transparent pass, or later geometry would paint over it.
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = 1
+	_crown_mesh = ArrayMesh.new()
+	_crown_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_crown_mesh.surface_set_material(0, mat)
+	return _crown_mesh

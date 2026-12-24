@@ -90,6 +90,9 @@ func _ready() -> void:
 		var l := UiTheme.label("", 26, HORIZONTAL_ALIGNMENT_LEFT, 600)
 		board.add_child(l)
 		_board_labels.append(l)
+		var crown := CrownIcon.new()
+		crown.name = "Crown"
+		l.add_child(crown)
 
 	_pause_button = Button.new()
 	_pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -423,14 +426,25 @@ func set_board(rows: Array) -> void:
 			continue
 		var r: Dictionary = rows[i]
 		l.text = "%d. %s  %d" % [r.place, r.name, r.points]
-		l.modulate = (r.color as Color).lightened(0.35)
+		# self_modulate keeps the row colour off the crown icon.
+		l.self_modulate = (r.color as Color).lightened(0.35)
 		l.add_theme_font_size_override("font_size", 31 if r.me else 26)
+		var crown := l.get_node("Crown") as CrownIcon
+		crown.visible = r.get("crown", false)
+		if crown.visible:
+			var size := l.get_theme_font_size("font_size")
+			var text_w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			crown.position = Vector2(text_w + 24.0, l.get_minimum_size().y / 2.0)
 
 
 ## pointers: [{p: Vector2 screen position, a: angle, c: Color}]
 func set_pointers(pointers: Array) -> void:
 	_pointers.pointers = pointers
 	_pointers.queue_redraw()
+
+
+func notice_busy() -> bool:
+	return _notice_time > 0.0
 
 
 func notice(text: String, seconds := 2.5) -> void:
@@ -597,6 +611,25 @@ class PauseIcon extends Control:
 			draw_rect(Rect2(c.x + dx - 5.0, c.y - 16.0, 10.0, 32.0), Color.WHITE)
 
 
+## The leader's crown, `width` pixels wide, centred on `at`.
+static func draw_crown(canvas: CanvasItem, at: Vector2, width: float) -> void:
+	var points := PackedVector2Array()
+	# Hole.CROWN_SHAPE is y-up, 96 wide and centred on (0, 79).
+	for v in Hole.CROWN_SHAPE:
+		points.append(at + Vector2(v.x, 79.0 - v.y) * width / 96.0)
+	canvas.draw_colored_polygon(points, Hole.CROWN_COLOR)
+	points.append(points[0])
+	canvas.draw_polyline(points, Color(0, 0, 0, 0.75), 3.0, true)
+
+
+class CrownIcon extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		Hud.draw_crown(self, Vector2.ZERO, 28.0)
+
+
 ## Triangles on the screen edge pointing at holes outside the view.
 class PointerLayer extends Control:
 	var pointers: Array = []
@@ -624,6 +657,9 @@ class PointerLayer extends Control:
 				draw_circle(mid, 4.0 * k, Color.WHITE)
 			else:
 				draw_circle(mid, 4.0, Color(0, 0, 0, 0.55))
+			# The leader's arrow carries a crown on its inner side.
+			if ptr.get("crown", false):
+				Hud.draw_crown(self, p - Vector2.from_angle(a) * 30.0, 30.0)
 
 
 ## Label plus an arrow pointing down at the SHIFT button; gently pulses.

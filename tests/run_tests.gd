@@ -717,5 +717,29 @@ func _init() -> void:
 			frames += 1
 		_check(frames > 1 and sliced.stream.data == job.stream.data, track + " is the same built in slices")
 
+	print("Leader crown")
+	_check(not HoleRules.takes_crown(HoleRules.CROWN_MIN_POINTS - 1, 0), "no crown below the minimum points")
+	_check(HoleRules.takes_crown(HoleRules.CROWN_MIN_POINTS, 0), "a free crown goes to the leader")
+	_check(not HoleRules.takes_crown(1040, 1000), "a small lead does not move the crown")
+	_check(HoleRules.takes_crown(1060, 1000), "a clear lead takes the crown")
+	_check(not HoleRules.takes_crown(1000, 1000), "a tie leaves the crown where it is")
+	var far := HoleRules.bounty(1000, 10000)
+	_check(far >= 2000 and far <= 3000, "1000 against 10000 pays a comeback bounty (%d)" % far)
+	_check(HoleRules.bounty(1000, 13000) > far, "a bigger gap pays more")
+	_check(HoleRules.bounty(10000, 1000) == 0 and HoleRules.bounty(500, 500) == 0, "no bounty without a gap")
+	var bounty_safe := true
+	for leader in [300, 1000, 7000, 13000, 100000]:
+		for eater in range(0, leader + 1, leader / 10):
+			var pay := HoleRules.bounty(eater, leader)
+			bounty_safe = bounty_safe and pay >= 0 and eater + pay <= leader
+	_check(bounty_safe, "the bounty alone never passes the leader")
+	var king := Hole.new()
+	king._ready()
+	king.set_crown(true)
+	var crowned := king.has_crown()
+	king.set_crown(false)
+	_check(crowned and not king.has_crown(), "the crown can be put on and taken off")
+	king.free()
+
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)

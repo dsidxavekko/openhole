@@ -96,6 +96,12 @@ var _shift_chain := 0
 var _shift_chain_timer := 0.0
 var _shift_chain_max := 0
 var _time_bonus := 0.0
+## Leader crown: on in Classic and Battle only, never Solo, Daily or attract.
+var _crowns := false
+var _leader: Hole = null
+## Notices waiting for a quiet moment.
+var _crown_hint := false
+var _crown_taken := false
 var _ring_mesh: TorusMesh
 var _ground_pos := PackedVector4Array()
 var _ground_cols := PackedVector4Array()
@@ -123,6 +129,8 @@ func _ready() -> void:
 	add_child(demolition)
 	_spawn_city(randi() % 1000000 if attract else GameState.resolve_seed(), blocks)
 	_spawn_holes()
+	_crowns = not attract and mode != GameState.Mode.SOLO and not GameState.daily
+	_crown_hint = _crowns and not Save.get_setting("crown_hint_seen", false)
 	if mode == GameState.Mode.BATTLE:
 		zone_start = half * 1.45
 		zone_radius = zone_start
@@ -531,6 +539,8 @@ func _physics_process(delta: float) -> void:
 		_holes_step()
 	if mode == GameState.Mode.BATTLE:
 		_zone_step(delta)
+	if _crowns:
+		_crown_step()
 
 	_rebin_timer -= delta
 	if _rebin_timer <= 0.0:
@@ -689,7 +699,7 @@ func _update_pointers() -> void:
 		var tx := (inner.size.x / 2.0) / maxf(absf(dir.x), 0.001)
 		var ty := (inner.size.y / 2.0) / maxf(absf(dir.y), 0.001)
 		var p := center + dir * minf(tx, ty)
-		found.append({"p": p, "a": dir.angle(), "c": c, "d": dist, "t": c == Color("ff4d6d")})
+		found.append({"p": p, "a": dir.angle(), "c": c, "d": dist, "t": c == Color("ff4d6d"), "crown": o == _leader})
 	found.sort_custom(func(a, b): return a.d < b.d)
 	hud.set_pointers(found.slice(0, 4))
 
@@ -1411,6 +1421,46 @@ func _ring(at: Vector3, r0: float, r1: float, color: Color) -> void:
 	tw.chain().tween_callback(wave.queue_free)
 
 
+# --- Leader crown ----------------------------------------------------------
+
+func _crown_step() -> void:
+	if _leader != null and not _leader.alive:
+		_set_leader(null)
+	if GameState.match_time() + _time_bonus - time_left < HoleRules.CROWN_MIN_TIME:
+		return
+	var top: Hole = null
+	for h in holes:
+		if h.alive and (top == null or h.points > top.points):
+			top = h
+	if top != null and top != _leader \
+			and HoleRules.takes_crown(top.points, _leader.points if _leader else 0):
+		_set_leader(top)
+	_crown_notices()
+
+
+func _set_leader(h: Hole) -> void:
+	if _leader:
+		_leader.set_crown(false)
+	_leader = h
+	_crown_taken = h == player
+	if h:
+		h.set_crown(true)
+
+
+## Never over another notice or the Shift lesson.
+func _crown_notices() -> void:
+	if _leader == null or not player.alive or _tut == 2 or _tut == 3 or hud.notice_busy():
+		return
+	if _crown_taken:
+		_crown_taken = false
+		hud.notice(tr("CROWN_YOURS"), 2.0)
+	elif _crown_hint and _leader != player:
+		_crown_hint = false
+		hud.notice(tr("CROWN_HINT"), 3.0)
+		if not GameState.autoplay:
+			Save.set_setting("crown_hint_seen", true)
+
+
 # --- Holes vs holes --------------------------------------------------------
 
 func _holes_step() -> void:
@@ -1435,6 +1485,9 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 	if shifted:
 		a.holes_eaten_shifted += 1
 	var base := maxi(5, b.points / 2)
+	# Bounty: only the player, only for the crowned hole.
+	var crowned := a == player and b == _leader
+	var bounty := HoleRules.bounty(a.points, b.points) if crowned else 0
 	a.add_points(base)
 	# Swap chain: the player's shift kills in quick succession pay extra.
 	var chain_bonus := 0
@@ -1447,6 +1500,13 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 			a.add_points(chain_bonus)
 			hud.feed(tr("FEED_CHAIN") % _shift_chain, a.color)
 	b.set_alive(false)
+	if b == _leader:
+		_set_leader(null)
+	if crowned:
+		a.leaders_eaten += 1
+	if bounty > 0:
+		a.add_points(bounty)
+		hud.feed(tr("FEED_BOUNTY") % a.hole_name, Hole.CROWN_COLOR)
 	if shifted:
 		_shift_blast(b)
 		if a == player and b == _tut_target and _tut == 3:
@@ -1467,6 +1527,10 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 			_popup(a, "+%d" % chain_bonus, Powerup.COLORS[Powerup.Kind.SHIFT])
 		if shifted:
 			_shift_kill_slowmo()
+		if bounty > 0:
+			hud.notice(tr("BOUNTY") % bounty, 2.0)
+			_popup(a, "+%d" % bounty, Hole.CROWN_COLOR)
+			Sfx.play("bounty")
 	if _me(b):
 		# The player is gone: the chain is broken.
 		_shift_chain = 0
@@ -1687,7 +1751,8 @@ func _update_hud() -> void:
 	for i in rank.size():
 		var h := rank[i]
 		if i < 4 or h == player:
-			rows.append({"place": i + 1, "name": h.hole_name, "points": h.points, "color": h.color, "me": h == player})
+			rows.append({"place": i + 1, "name": h.hole_name, "points": h.points, "color": h.color, "me": h == player,
+				"crown": h == _leader})
 	hud.set_board(rows)
 
 
@@ -1705,6 +1770,8 @@ func _append_highlights(lines: Array) -> void:
 		lines.append(tr("BEST_COMBO") % player.best_combo)
 	if _shift_chain_max >= 2:
 		lines.append(tr("BEST_CHAIN") % _shift_chain_max)
+	if player.leaders_eaten > 0:
+		lines.append(tr("LEADERS_EATEN") % player.leaders_eaten)
 
 
 ## Shift summary for the results screen (holes eaten in Shift needs rivals,
@@ -1800,11 +1867,13 @@ func _finish() -> void:
 		Save.add_counter("time_played", maxi(1, int(round(GameState.match_time() + _time_bonus - time_left))))
 		if player.holes_eaten_shifted > 0:
 			Save.add_counter("shift_kills", player.holes_eaten_shifted)
+		if player.leaders_eaten > 0:
+			Save.add_counter("leaders_eaten", player.leaders_eaten)
 		var missions := DailyMissions.for_seed(GameState.daily_seed())
 		var done_before := GameState.missions_mask()
 		var match_stats := {"eaten": eaten_count, "combo": player.best_combo,
 			"shift_kills": player.holes_eaten_shifted, "powerups": player.powerups_taken,
-			"points": player.points, "shifts": player.shifts_used}
+			"points": player.points, "shifts": player.shifts_used, "leaders": player.leaders_eaten}
 		var done_now := done_before | DailyMissions.met_mask(missions, match_stats)
 		# A newer day's mask is already stored: this late result leaves it alone.
 		if DailyDate.is_superseded(int(Save.get_setting("missions_day", 0)), GameState.daily_seed(), GameState.today()):

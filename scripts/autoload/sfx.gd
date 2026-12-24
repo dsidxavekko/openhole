@@ -50,6 +50,8 @@ func _ready() -> void:
 	_streams["crumble"] = _crumble(1.0, 0.8)
 	# Shift: a fast downward whoosh with a wobble, the hole shrinking.
 	_streams["shift"] = _sweep(0.38, 1100.0, 160.0, 0.15, 0.55, 14.0)
+	# Bounty: a bright coin-like run for eating the leader.
+	_streams["bounty"] = _notes([784.0, 1175.0, 988.0, 1568.0], 0.07, 0.3, 0.4)
 	# Combo: a short rising chirp, played faster-pitched as the streak grows.
 	_streams["combo"] = _notes([740.0, 1108.0], 0.05, 0.1, 0.32)
 	# Boom: the low thud under a whole building collapsing into the hole.

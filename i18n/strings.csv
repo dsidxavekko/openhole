@@ -181,3 +181,8 @@ MISSION_POINTS,Score %d points,Набрати %d очок
 MISSION_SHIFTS,Use Shift %d times,Використати Зсув %d раз
 MISSION_DONE,Mission done: %s,Місію виконано: %s
 STATS_MISSIONS,Missions done: %d,Виконано місій: %d
+CROWN_HINT,Eat the leader for a bonus,З'їж лідера й отримай бонус
+CROWN_YOURS,The crown is yours!,Корона твоя!
+BOUNTY,Bounty! +%d,Бонус за лідера! +%d
+FEED_BOUNTY,%s claimed the bounty,%s забирає бонус за лідера
+LEADERS_EATEN,Leaders eaten: %d,Лідерів з'їдено: %d
