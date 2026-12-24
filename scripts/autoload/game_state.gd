@@ -19,7 +19,7 @@ const BOT_CHASE_START := [25.0, 15.0, 8.0]
 ## Easy bots never shift; Normal ones shift sparingly; Hard ones freely.
 const BOT_SHIFT_GAP := [9999.0, 30.0, 0.0]
 ## Share of city points bots keep at the start of a match (see BotAI.start_gain).
-const BOT_START_GAIN := [1.0, 0.4, 1.0]
+const BOT_START_GAIN := [0.1, 0.4, 1.0]
 const MIN_BOTS := 3
 const MAX_BOTS := 11
 
