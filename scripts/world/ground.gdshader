@@ -32,7 +32,7 @@ void vertex() {
 }
 
 // 1 inside [a, b], 0 outside, smooth over one pixel.
-float band(float x, float a, float b, float w) {
+float band(highp float x, highp float a, highp float b, highp float w) {
 	return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
 }
 
@@ -54,15 +54,15 @@ float vnoise(highp vec2 p) {
 
 // rgb = surface colour.
 vec3 city_color(highp vec2 p) {
-	vec2 w = max(fwidth(p), vec2(0.001));
+	highp vec2 w = max(fwidth(p), vec2(0.001));
 	// Layout along each axis: road, block, road, block, ..., road.
-	vec2 m = mod(p + vec2(half_extent), pitch);
+	highp vec2 m = mod(p + vec2(half_extent), pitch);
 	// Distance-to-edge masks (1 = road on that axis).
 	float rx = 1.0 - band(m.x, road, pitch, w.x);
 	float rz = 1.0 - band(m.y, road, pitch, w.y);
 	float is_road = max(rx, rz);
 
-	vec2 b = m - vec2(road);
+	highp vec2 b = m - vec2(road);
 	float inner_x = band(b.x, sidewalk, block_size - sidewalk, w.x);
 	float inner_z = band(b.y, sidewalk, block_size - sidewalk, w.y);
 	float grass = inner_x * inner_z;
@@ -83,10 +83,10 @@ vec3 city_color(highp vec2 p) {
 		// Asphalt: wear noise, sparse manholes and darker repair patches.
 		float wear = vnoise(p * 0.21);
 		road_c *= 0.9 + 0.18 * wear;
-		vec2 cell = floor(p / 7.0);
-		float mh = hash12(cell + 3.7);
-		vec2 mo = (vec2(hash12(cell + 1.3), hash12(cell + 2.6)) - 0.5) * 4.6;
-		float md = length(mod(p, 7.0) - 3.5 + mo);
+		highp vec2 cell = floor(p / 7.0);
+		highp float mh = hash12(cell + 3.7);
+		highp vec2 mo = (vec2(hash12(cell + 1.3), hash12(cell + 2.6)) - 0.5) * 4.6;
+		highp float md = length(mod(p, 7.0) - 3.5 + mo);
 		road_c = mix(road_c, road_c * 0.45, step(0.8, mh) * smoothstep(0.85, 0.6, md));
 		float patch = step(0.86, hash12(floor(p / 11.0) + 9.1));
 		road_c *= 1.0 + patch * (wear - 0.5) * 0.16;
@@ -123,7 +123,7 @@ vec3 hsv_rgb(float h) {
 }
 
 // Rim colour at offset q from the hole centre; u is 0..1 across the rim.
-vec3 rim_color(vec3 c, int pattern, vec2 q, float u, float r) {
+vec3 rim_color(vec3 c, int pattern, highp vec2 q, highp float u, highp float r) {
 	float ang = atan(q.y, q.x);
 	if (pattern == 1) {        // stripes, slowly turning
 		float s = smoothstep(0.42, 0.5, abs(fract(ang / TAU * 16.0 + TIME * 0.25) - 0.5) * 2.0);
@@ -149,10 +149,10 @@ void fragment() {
 	vec3 col = city_color(p);
 	for (int i = 0; i < MAX_HOLES; i++) {
 		if (i >= hole_count) break;
-		vec4 h = holes[i];
-		float d = distance(p, h.xy);
+		highp vec4 h = holes[i];
+		highp float d = distance(p, h.xy);
 		if (d < h.z) discard;
-		float aa = max(fwidth(d), 0.001);
+		highp float aa = max(fwidth(d), 0.001);
 		float rim = 0.1 + h.z * 0.07;
 		float t = 1.0 - smoothstep(h.z + rim - aa, h.z + rim + aa, d);
 		if (t > 0.0) {
@@ -160,23 +160,23 @@ void fragment() {
 			col = mix(col, rc, t);
 		}
 		// Soft shadow with radial cracks in the asphalt just outside the rim.
-		float edge = h.z + rim;
+		highp float edge = h.z + rim;
 		float sh = (1.0 - smoothstep(edge, edge + 0.8 + h.z * 0.25, d)) * (1.0 - t);
 		float cracks = 0.0;
 		if (!simple_ground) {
-			float cang = atan(p.y - h.y, p.x - h.x);
+			highp float cang = atan(p.y - h.y, p.x - h.x);
 			cracks = smoothstep(0.65, 0.95, sin(cang * 7.0 + float(i) * 2.3))
 				* smoothstep(edge, edge + 0.35, d) * (1.0 - smoothstep(edge + 0.4, edge + 0.9, d));
 		}
 		col *= 1.0 - sh * (0.20 + 0.14 * cracks);
 	}
 	if (zone.z > 0.0) {
-		float zd = distance(p, zone.xy);
-		float aa = max(fwidth(zd), 0.001);
+		highp float zd = distance(p, zone.xy);
+		highp float aa = max(fwidth(zd), 0.001);
 		float zout = smoothstep(zone.z - aa, zone.z + aa, zd);
 		float zedge = band(zd, zone.z - 0.6, zone.z, aa);
 		// Rotating dashes on the edge line.
-		float zang = atan(p.y - zone.y, p.x - zone.x);
+		highp float zang = atan(p.y - zone.y, p.x - zone.x);
 		float dash = 0.55 + 0.45 * step(0.5, fract(zang / TAU * 48.0 + TIME * 0.3));
 		col = mix(col, vec3(0.85, 0.15, 0.2), 0.45 * zout);
 		col = mix(col, vec3(1.0, 0.3, 0.3) * (0.6 + 0.4 * dash), zedge);
