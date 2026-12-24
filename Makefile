@@ -17,18 +17,38 @@ export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD := android
 .PHONY: import test smoke apk install run logcat run-pc web serve-web
 
 import:
-	$(GODOT) --headless --import --path . 2>&1 | grep -Ei "error|warn" || true
+	out=$$($(GODOT) --headless --import --path . 2>&1); status=$$?; \
+	printf '%s\n' "$$out" | grep -Ei "error|warn" || true; \
+	exit $$status
+
+# Godot exits with 0 when the -s script itself does not parse, so look for that too.
+define run_checked
+out=$$(timeout 180 $(GODOT) --headless --path . -s $(1) 2>&1); status=$$?; \
+printf '%s\n' "$$out"; \
+if printf '%s\n' "$$out" | grep -qE "SCRIPT ERROR|Parse Error"; then exit 1; fi; \
+exit $$status
+endef
 
 test: import
-	timeout 180 $(GODOT) --headless --path . -s tests/run_tests.gd
+	$(call run_checked,tests/check_load.gd)
+	$(call run_checked,tests/run_tests.gd)
 
 # Runs a full bot-driven match without graphics, e.g. make smoke MODE=battle
 MODE ?= classic
 smoke: import
 	timeout 400 $(GODOT) --headless --fixed-fps 60 --path . -- --autoplay --mode=$(MODE)
 
-apk: import
+# .gdignore keeps Godot from importing build output; created before import runs.
+build/.gdignore:
 	mkdir -p build
+	touch $@
+
+# In out/, not out/web, so it is never served or zipped.
+out/.gdignore:
+	mkdir -p out
+	touch $@
+
+apk: build/.gdignore import
 	$(GODOT) --headless --path . --export-debug "Android" $(APK)
 
 install:
@@ -44,7 +64,7 @@ run-pc:
 	$(GODOT) --path . --rendering-driver opengl3
 
 # Browser build for itch.io (single-threaded, gl_compatibility renderer)
-web: import
+web: out/.gdignore import
 	mkdir -p out/web
 	$(GODOT) --headless --path . --export-release "Web" out/web/index.html
 

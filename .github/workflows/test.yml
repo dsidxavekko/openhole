@@ -22,5 +22,15 @@ jobs:
       - name: Import resources
         run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --import --path .
 
+      # "shell: bash" enables pipefail, so tee keeps Godot's exit status.
+      - name: Check that all scripts and scenes load
+        shell: bash
+        run: |
+          timeout 180 ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/check_load.gd 2>&1 | tee "$RUNNER_TEMP/load.log"
+          if grep -E "SCRIPT ERROR|Parse Error" "$RUNNER_TEMP/load.log"; then exit 1; fi
+
       - name: Run headless tests
-        run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/run_tests.gd
+        shell: bash
+        run: |
+          timeout 180 ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if grep -E "SCRIPT ERROR|Parse Error" "$RUNNER_TEMP/tests.log"; then exit 1; fi
