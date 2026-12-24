@@ -19,9 +19,9 @@ RepoType: git
 Repo: https://github.com/dsidxavekko/openhole.git
 
 Builds:
-  - versionName: 0.8.0
-    versionCode: 15
-    commit: 43c7dcd4eafe579103585356de78a27e8a7d80b5
+  - versionName: 0.8.1
+    versionCode: 16
+    commit: 889e09e5735f1fe6bedebafc2a72a1898e583dd8
     timeout: 14400
     sudo:
       - apt-get update
@@ -54,5 +54,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: export_presets.cfg|version/code=(\d+)|.|version/name="([\d.]+)"
-CurrentVersion: 0.8.0
-CurrentVersionCode: 15
+CurrentVersion: 0.8.1
+CurrentVersionCode: 16
