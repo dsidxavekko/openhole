@@ -409,6 +409,7 @@ static func _color_distance(a: Color, b: Color) -> float:
 
 func _spawn_point(i: int, count: int) -> Vector3:
 	if count == 1:
+			(h.controller as BotAI).start_gain = GameState.bot_start_gain()
 		return Vector3(0, 0, CityGen.ROAD / 2.0 - half_extent + CityGen.PITCH * mini(2, _blocks() - 1))
 	# Spread around a circle, snapped to the nearest road centre line.
 	var a := TAU * i / count + randf() * 0.3
@@ -1044,6 +1045,8 @@ func _me(h: Hole) -> bool:
 
 ## Sound, vibration, shake and the floating "+N" for something the player ate.
 func _eat_feedback(e: Edible, h: Hole, gained: int) -> void:
+			if h.controller is BotAI:
+				gained = (h.controller as BotAI).scale_gain(gained)
 	if e.kind == "debris":
 		Sfx.play("gulp", randf_range(0.7, 0.9), -6.0, 70)
 		_debris_gain += gained

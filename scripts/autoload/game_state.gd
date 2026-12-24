@@ -18,6 +18,8 @@ const BOT_CHASE_START := [25.0, 15.0, 8.0]
 ## Minimum seconds between a bot's Shift uses, per difficulty (0 = whenever).
 ## Easy bots never shift; Normal ones shift sparingly; Hard ones freely.
 const BOT_SHIFT_GAP := [9999.0, 30.0, 0.0]
+## Share of city points bots keep at the start of a match (see BotAI.start_gain).
+const BOT_START_GAIN := [1.0, 0.4, 1.0]
 const MIN_BOTS := 3
 const MAX_BOTS := 11
 
@@ -225,3 +227,7 @@ func _input(event: InputEvent) -> void:
 		UiTheme.set_nav_visible(true)
 	elif event is InputEventMouseButton or event is InputEventScreenTouch:
 		UiTheme.set_nav_visible(false)
+func bot_start_gain() -> float:
+	return BOT_START_GAIN[difficulty]
+
+

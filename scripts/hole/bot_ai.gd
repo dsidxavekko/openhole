@@ -14,6 +14,7 @@ const PROFILES := {
 	Style.CAUTIOUS: {"chase": 0.8, "flee": 1.4, "food": 1.0, "shift": 1.3},
 }
 
+const GAIN_RAMP := 75.0
 const CHASE_LIMIT := 3.0
 const CHASE_COOLDOWN := 5.0
 ## Seconds a shift-eaten bot hunts the player back after it returns.
@@ -43,12 +44,36 @@ var allow_shift := false
 ## Minimum seconds between Shift uses (Normal bots shift rarely; 0 = no limit).
 var _shift_gap := 0.0
 var _shift_wait := 0.0
+## Hole instance id -> seconds before Shift may be rolled for it again. Escape
+## and dive are separate, so a failed dive roll never blocks an escape.
+var _escape_rolls := {}
+var _dive_rolls := {}
+## Share of the city points this bot keeps at the start; rises to all of them
+## over GAIN_RAMP seconds, so new players are not outgrown at once.
+var start_gain := 1.0
+var _gain_carry := 0.0
 var style := Style.BALANCED
 var _profile := PROFILES[Style.BALANCED]
 
 
 static func profile(p_style: int) -> Dictionary:
 	return PROFILES.get(p_style, PROFILES[Style.BALANCED])
+
+
+## True when a Shift roll is due for this hole: at once for a new one, then once
+## per `interval` while it stays. Rolling every tick would make the odds moot.
+static func shift_roll_due(waits: Dictionary, id: int, interval: float) -> bool:
+	if waits.has(id):
+		return false
+	waits[id] = interval
+	return true
+
+
+static func tick_shift_rolls(waits: Dictionary, delta: float) -> void:
+	for id: int in waits.keys():
+		waits[id] -= delta
+		if waits[id] <= 0.0:
+			waits.erase(id)
 
 
 func _init(p_hole: Hole, p_game: Node, p_skill: float, p_chase_start := 15.0,
@@ -62,6 +87,22 @@ func _init(p_hole: Hole, p_game: Node, p_skill: float, p_chase_start := 15.0,
 	style = p_style
 	_profile = profile(p_style)
 	target = hole.position
+
+
+## Share of the points a bot keeps `age` seconds into the match.
+static func gain_at(age: float, p_start: float) -> float:
+	return lerpf(p_start, 1.0, clampf(age / GAIN_RAMP, 0.0, 1.0))
+
+
+## Points this bot really gets for something worth `p`; fractions carry over, so
+## one-point things count too.
+func scale_gain(p: int) -> int:
+	if start_gain >= 1.0:
+		return p
+	_gain_carry += p * gain_at(_age, start_gain)
+	var whole := int(_gain_carry)
+	_gain_carry -= whole
+	return whole
 
 
 ## Stand still for `seconds`, then decide again right away (usually: flee).
@@ -92,6 +133,8 @@ func update(delta: float) -> void:
 	if _shift_wait > 0.0:
 		_shift_wait -= delta
 	if allow_shift:
+		tick_shift_rolls(_escape_rolls, delta)
+		tick_shift_rolls(_dive_rolls, delta)
 		_maybe_shift()
 	if state == State.CHASE:
 		_chase_time += delta
@@ -104,7 +147,7 @@ func update(delta: float) -> void:
 		_chase_time = 0.0
 	_timer -= delta
 	if _timer <= 0.0:
-		_timer = randf_range(0.32, 0.6) / maxf(skill, 0.3)
+		_timer = _decision_interval()
 		_decide()
 	var to := target - hole.position
 	var desired := Vector2(to.x, to.z)
@@ -116,9 +159,14 @@ func update(delta: float) -> void:
 	hole.move_dir = hole.move_dir.lerp(desired, clampf(delta * 4.0, 0.0, 1.0))
 
 
+func _decision_interval() -> float:
+	return randf_range(0.32, 0.6) / maxf(skill, 0.3)
+
+
 func _decide() -> void:
 	var r := hole.radius
-	if hole.is_shifted() and is_instance_valid(_shift_target) and _shift_target.alive:
+	if hole.is_shifted() and is_instance_valid(_shift_target) and _shift_target.alive \
+			and _shift_target.can_be_eaten():
 		# Committed to the dive: run at the victim while the shift lasts.
 		state = State.CHASE
 		target = _shift_target.position
@@ -185,7 +233,8 @@ func _maybe_shift() -> void:
 		return
 	# Escape: something that could eat us is right here.
 	var threat: Hole = game.find_threat(hole, HoleRules.shift_escape_reach(hole.radius))
-	if threat and randf() < skill * float(_profile["shift"]):
+	if threat and shift_roll_due(_escape_rolls, threat.get_instance_id(), _decision_interval()) \
+			and randf() < skill * float(_profile["shift"]):
 		_shift_wait = _shift_gap
 		hole.start_shift()
 		game.bot_shifted(hole)
@@ -202,7 +251,8 @@ func _maybe_shift() -> void:
 		if o.can_be_eaten() and HoleRules.can_shift_dive(hole.radius, o.radius, d) and d < best_d:
 			best_d = d
 			victim = o
-	if victim and randf() < skill * 0.7 * float(_profile["shift"]):
+	if victim and shift_roll_due(_dive_rolls, victim.get_instance_id(), _decision_interval()) \
+			and randf() < skill * 0.7 * float(_profile["shift"]):
 		_shift_target = victim
 		_shift_wait = _shift_gap
 		hole.start_shift()
