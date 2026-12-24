@@ -2,15 +2,16 @@ class_name HelpPanel
 extends VBoxContainer
 ## "How to play" sheet: goal, controls, power-ups, Shift and the Battle zone.
 
-const SCROLL_HEIGHT := 760
+## Sized by the menu to fit the screen (UiTheme.fit_scroll).
+var scroll: ScrollContainer
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 18)
 	add_child(UiTheme.label(tr("HELP"), 44, HORIZONTAL_ALIGNMENT_CENTER, 800))
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, SCROLL_HEIGHT)
+	scroll = ScrollContainer.new()
+	UiTheme.make_key_scrollable(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var box := VBoxContainer.new()

@@ -8,6 +8,10 @@ signal language_changed
 
 var in_menu := true
 var _body: VBoxContainer
+## Menu only; sized by the menu to fit the screen (UiTheme.fit_scroll).
+var scroll: ScrollContainer
+## The slider moved and the save file does not have the value yet.
+var _volume_dirty := false
 ## Last time the volume was written to the save file (see the slider below).
 var _volume_saved_at := 0
 var _volume_save_timer: Timer
@@ -27,8 +31,8 @@ func _build() -> void:
 		c.queue_free()
 	add_child(UiTheme.label(tr("SETTINGS"), 44, HORIZONTAL_ALIGNMENT_CENTER, 800))
 	if in_menu:
-		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(0, 840)
+		scroll = ScrollContainer.new()
+		scroll.follow_focus = true
 		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		add_child(scroll)
@@ -49,9 +53,7 @@ func _build() -> void:
 	_volume_save_timer = Timer.new()
 	_volume_save_timer.wait_time = 0.5
 	_volume_save_timer.one_shot = true
-	_volume_save_timer.timeout.connect(func():
-		_volume_saved_at = Time.get_ticks_msec()
-		Save.set_setting("volume", GameState.volume))
+	_volume_save_timer.timeout.connect(_save_volume)
 	add_child(_volume_save_timer)
 
 	var vol := HSlider.new()
@@ -66,16 +68,15 @@ func _build() -> void:
 	vol.value_changed.connect(func(v: float):
 		GameState.volume = v
 		GameState.apply_volume()
+		_volume_dirty = true
 		if Time.get_ticks_msec() - _volume_saved_at > 500:
 			_volume_save_timer.stop()
-			_volume_saved_at = Time.get_ticks_msec()
-			Save.set_setting("volume", v)
+			_save_volume()
 		else:
 			_volume_save_timer.start())
 	vol.drag_ended.connect(func(_c: bool):
 		_volume_save_timer.stop()
-		_volume_saved_at = Time.get_ticks_msec()
-		Save.set_setting("volume", vol.value)
+		_save_volume()
 		Sfx.play("ui"))
 	_row(tr("SOUND"), vol)
 
@@ -130,11 +131,26 @@ func _build() -> void:
 	_row(tr("SEED"), seed_edit)
 
 
+## The panel can be freed before the trailing timer fires.
+func _exit_tree() -> void:
+	if _volume_dirty:
+		_save_volume()
+
+
+func _save_volume() -> void:
+	_volume_dirty = false
+	_volume_saved_at = Time.get_ticks_msec()
+	Save.set_setting("volume", GameState.volume)
+
+
 func _row(text: String, control: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	var l := UiTheme.label(text, 30, HORIZONTAL_ALIGNMENT_LEFT)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Long translations wrap instead of pushing the panel off a narrow screen.
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 260
 	row.add_child(l)
 	if control is HSlider:
 		control.custom_minimum_size.x = 260

@@ -2,14 +2,26 @@ class_name StatsPanel
 extends VBoxContainer
 ## Player profile: lifetime counters, per-mode records and achievements.
 
+## Sized by the menu to fit the screen (UiTheme.fit_scroll).
+var scroll: ScrollContainer
+
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 18)
 	add_child(UiTheme.label(tr("STATS"), 44, HORIZONTAL_ALIGNMENT_CENTER, 800))
 
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UiTheme.make_key_scrollable(scroll)
+	add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 18)
+	scroll.add_child(body)
+
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
-	add_child(box)
+	body.add_child(box)
 
 	_row(box, tr("STATS_MATCHES") % int(Save.get_record("matches")))
 	_row(box, tr("STATS_CITY") % int(Save.get_record("total_eaten")))
@@ -25,8 +37,8 @@ func _ready() -> void:
 	var line := ColorRect.new()
 	line.color = Color(1, 1, 1, 0.1)
 	line.custom_minimum_size.y = 2
-	add_child(line)
-	add_child(UiTheme.label(tr("MISSIONS_TODAY"), 32, HORIZONTAL_ALIGNMENT_CENTER, 800))
+	body.add_child(line)
+	body.add_child(UiTheme.label(tr("MISSIONS_TODAY"), 32, HORIZONTAL_ALIGNMENT_CENTER, 800))
 	var missions := DailyMissions.for_seed(GameState.daily_seed())
 	var done := GameState.missions_mask()
 	for i in missions.size():
@@ -35,23 +47,18 @@ func _ready() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, 600 if ok else 500)
 		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		m.modulate = Color.WHITE if ok else Color(1, 1, 1, 0.6)
-		add_child(m)
+		body.add_child(m)
 	var line2 := ColorRect.new()
 	line2.color = Color(1, 1, 1, 0.1)
 	line2.custom_minimum_size.y = 2
-	add_child(line2)
-	add_child(UiTheme.label(tr("STATS_ACHIEVEMENTS"), 32, HORIZONTAL_ALIGNMENT_CENTER, 800))
+	body.add_child(line2)
+	body.add_child(UiTheme.label(tr("STATS_ACHIEVEMENTS"), 32, HORIZONTAL_ALIGNMENT_CENTER, 800))
 
 	var stats := Achievements.current_stats()
 	var earned := Achievements.earned_set(stats)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 400)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
 	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
+	body.add_child(list)
 	for i in Achievements.count():
 		var got := earned.has(i)
 		var text := ("✓  " if got else "•  ") + Achievements.name_of(i)

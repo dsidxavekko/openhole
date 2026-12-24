@@ -211,6 +211,53 @@ static func bounce(c: Control) -> void:
 	tw.tween_property(c, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Height of a scroll area: its content, but never more than what `available`
+## leaves after the `chrome` around it (title, buttons, margins).
+static func scroll_height(content: float, available: float, chrome: float) -> float:
+	return clampf(content, 0.0, maxf(available - chrome, 0.0))
+
+
+## Keeps `scroll` (with one child) as tall as its content while `outer`, the panel
+## around it, stays within `available.call()` pixels. Both must be in the tree.
+static func fit_scroll(scroll: ScrollContainer, outer: Control, available: Callable) -> void:
+	var body := scroll.get_child(0) as Control
+	var fit := func():
+		var content := body.get_combined_minimum_size().y
+		var chrome := outer.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+		var h := scroll_height(content, available.call(), chrome)
+		scroll.custom_minimum_size.y = h
+		# A key-scrollable area takes focus only when there is something to scroll.
+		if scroll.has_meta("keys"):
+			scroll.focus_mode = Control.FOCUS_ALL if content > h + 0.5 else Control.FOCUS_NONE
+	body.minimum_size_changed.connect(fit)
+	fit.call()
+
+
+## Lets ui_up/ui_down scroll a focused ScrollContainer. At either end the event
+## is left alone, so focus moves on to the neighbouring button.
+static func make_key_scrollable(scroll: ScrollContainer) -> void:
+	scroll.set_meta("keys", true)
+	scroll.focus_mode = Control.FOCUS_ALL
+	scroll.focus_entered.connect(scroll.queue_redraw)
+	scroll.focus_exited.connect(scroll.queue_redraw)
+	scroll.draw.connect(func():
+		if scroll.has_focus():
+			scroll.draw_style_box(focus_ring(), Rect2(Vector2.ZERO, scroll.size)))
+	scroll.gui_input.connect(func(event: InputEvent):
+		var dir := 0
+		if event.is_action_pressed("ui_down", true):
+			dir = 1
+		elif event.is_action_pressed("ui_up", true):
+			dir = -1
+		if dir == 0:
+			return
+		var bar := scroll.get_v_scroll_bar()
+		var room := bar.max_value - bar.page - bar.value if dir > 0 else bar.value
+		if room >= 1.0:
+			scroll.scroll_vertical += dir * 120
+			scroll.accept_event())
+
+
 ## Keeps the newest `max_rows` children of `box` and drops the oldest ones.
 ## They are detached before queue_free(): a queued node stays in the tree until
 ## the end of the frame, so "while get_child_count() > max_rows: free(0)" never

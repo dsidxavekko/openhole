@@ -25,6 +25,7 @@ var _results: PanelContainer
 var _results_box: VBoxContainer
 var _pause: Control
 var _pause_box: VBoxContainer
+var _pause_in_settings := false
 var _pause_button: Button
 var _pointers: PointerLayer
 var _feed_box: VBoxContainer
@@ -40,6 +41,7 @@ var _hint: ShiftHint
 var _flash: ColorRect
 var _fade: ColorRect
 var _shift_was_ready := true
+var _shift_styles := {}
 
 
 func _ready() -> void:
@@ -151,9 +153,11 @@ func _ready() -> void:
 	_root.add_child(_pause)
 
 	_results = PanelContainer.new()
+	# Zero offsets and growth both ways keep it centred at any height.
 	_results.set_anchors_preset(Control.PRESET_CENTER)
+	_results.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_results.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_results.custom_minimum_size = Vector2(580, 0)
-	_results.position = Vector2(-290, -340)
 	_results.visible = false
 	_root.add_child(_results)
 	_results_box = VBoxContainer.new()
@@ -181,9 +185,9 @@ func _build_shift_button() -> void:
 	shift_button.custom_minimum_size = Vector2(SIZE, SIZE)
 	shift_button.size = Vector2(SIZE, SIZE)
 	shift_button.focus_mode = Control.FOCUS_NONE
-	UiTheme.style_button(shift_button, UiTheme.round_button(Color(0, 0, 0, 0.4)),
-		UiTheme.round_button(Color(0, 0, 0, 0.6)))
-	shift_button.add_theme_stylebox_override("disabled", UiTheme.round_button(Color(0, 0, 0, 0.4)))
+	_shift_styles = {"normal": UiTheme.round_button(Color(0, 0, 0, 0.4)),
+		"pressed": UiTheme.round_button(Color(0, 0, 0, 0.6))}
+	UiTheme.style_button(shift_button, _shift_styles.normal, _shift_styles.pressed)
 	_shift_fill = ShiftFill.new()
 	_shift_fill.color = c
 	_shift_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -230,11 +234,11 @@ func _build_shift_button() -> void:
 	hl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.add_child(hl)
+	hl.resized.connect(_hint.queue_redraw)
 	_root.add_child(_hint)
 
 
 ## Moves the SHIFT button and the FPS counter for left-handed players.
-	hl.resized.connect(_hint.queue_redraw)
 func _apply_handedness() -> void:
 	var w := shift_button.custom_minimum_size.x
 	var right := GameState.left_handed
@@ -289,7 +293,12 @@ func set_zone(seconds: float) -> void:
 
 ## ready: can press now; cooldown_left: seconds until ready; active: shifted, active_left: seconds left.
 func set_shift(ready: bool, cooldown_left: float, active: bool, active_left: float) -> void:
-	shift_button.disabled = not ready
+	# Never disabled: a disabled button drops the finger release, and the next tap
+	# is lost. Game refuses the press; only the pressed look is removed here.
+	if ready != _shift_was_ready:
+		var pressed: StyleBox = _shift_styles["pressed" if ready else "normal"]
+		shift_button.add_theme_stylebox_override("pressed", pressed)
+		shift_button.add_theme_stylebox_override("hover_pressed", pressed)
 	if active:
 		_shift_fill.value = active_left / Powerup.DURATIONS[Powerup.Kind.SHIFT]
 		_shift_fill.active = true
@@ -448,7 +457,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if has_results():
 		to_menu.emit()
 	elif is_paused():
-		resume.emit()
+		# Esc/Start first leaves the settings page, then the pause.
+		if not back():
+			resume.emit()
 	else:
 		pause_pressed.emit()
 
@@ -473,7 +484,16 @@ func hide_pause() -> void:
 	joystick.enabled = true
 
 
+## Leaves the settings page of the pause screen; false if it was not open.
+func back() -> bool:
+	if not _pause.visible or not _pause_in_settings:
+		return false
+	_fill_pause(false)
+	return true
+
+
 func _fill_pause(with_settings: bool) -> void:
+	_pause_in_settings = with_settings
 	for c in _pause_box.get_children():
 		c.queue_free()
 	if with_settings:
@@ -514,15 +534,24 @@ func show_results(title: String, lines: Array, share_text := "") -> void:
 	UiTheme.trim_rows(_feed_box, 0)
 	_pointers.pointers = []
 	_pointers.queue_redraw()
-	for c in _results_box.get_children():
-		c.queue_free()
+	UiTheme.trim_rows(_results_box, 0)
 	var t := UiTheme.label(title, 56, HORIZONTAL_ALIGNMENT_CENTER, 800)
 	t.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_results_box.add_child(t)
+	# Only the text scrolls, so the title and buttons stay on screen.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UiTheme.make_key_scrollable(scroll)
+	_results_box.add_child(scroll)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 16)
+	scroll.add_child(text)
 	for line in lines:
 		var l := UiTheme.label(line, 30, HORIZONTAL_ALIGNMENT_CENTER)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_results_box.add_child(l)
+		l.custom_minimum_size.x = 500
+		text.add_child(l)
 	if not share_text.is_empty():
 		var share := _button(tr("SHARE_RESULT"), func(): pass)
 		share.pressed.connect(func():
@@ -532,6 +561,7 @@ func show_results(title: String, lines: Array, share_text := "") -> void:
 	_results_box.add_child(_button(tr("PLAY_AGAIN"), func(): play_again.emit()))
 	_results_box.add_child(_button(tr("MENU"), func(): to_menu.emit()))
 	_results.visible = true
+	UiTheme.fit_scroll(scroll, _results, func(): return _root.size.y - 32.0)
 	_focus_first.call_deferred(_results_box)
 	_results.scale = Vector2(0.8, 0.8)
 	_results.modulate.a = 0.0
@@ -599,13 +629,19 @@ class PointerLayer extends Control:
 ## Label plus an arrow pointing down at the SHIFT button; gently pulses.
 class ShiftHint extends Control:
 	var mirrored := false
+	var _backing := StyleBoxFlat.new()
+
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backing.bg_color = Color(0, 0, 0, 0.7)
+		_backing.set_corner_radius_all(18)
 		var tw := create_tween().set_loops()
 		tw.tween_property(self, "modulate:a", 0.75, 0.55).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(self, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
 
 	func _draw() -> void:
+		# Dark backing: the text must read over white sidewalks and snow.
+		draw_style_box(_backing, (get_child(0) as Control).get_rect().grow_individual(6, 4, 6, 4))
 		# The tip sits over the centre of the shift button (button is 150 px
 		# wide at x=32; the hint starts at x=16).
 		var tip := Vector2(size.x - 91.0 if mirrored else 91.0, size.y - 2.0)
@@ -613,9 +649,3 @@ class ShiftHint extends Control:
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(-15, -22), tip + Vector2(15, -22), tip]), c)
 		draw_polyline(PackedVector2Array([tip + Vector2(-15, -22), tip, tip + Vector2(15, -22)]),
 			Color(0, 0, 0, 0.5), 3.0, true)
-	var _backing := StyleBoxFlat.new()
-
-		_backing.bg_color = Color(0, 0, 0, 0.7)
-		_backing.set_corner_radius_all(18)
-		# Dark backing: the text must read over white sidewalks and snow.
-		draw_style_box(_backing, (get_child(0) as Control).get_rect().grow_individual(6, 4, 6, 4))

@@ -7,6 +7,9 @@ const GAME_SCENE := "res://scenes/game.tscn"
 var _bg: Node = null
 var _logo: LogoHole
 var _cards: VBoxContainer
+var _safe: Control
+## The menu control that had focus before a sheet opened.
+var _sheet_return: Control
 var _sheet_layer: Control
 var _sheet: PanelContainer
 var _sheet_tween: Tween
@@ -127,6 +130,7 @@ func _build() -> void:
 	add_child(shade)
 
 	var safe := Control.new()
+	_safe = safe
 	safe.set_anchors_preset(Control.PRESET_FULL_RECT)
 	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(safe)
@@ -361,6 +365,7 @@ func _toggle_language() -> void:
 		return
 	GameState.set_language("en" if TranslationServer.get_locale().begins_with("uk") else "uk")
 	_build()
+	_lang_button.grab_focus.call_deferred()
 
 
 # --- Bottom sheets ---------------------------------------------------------
@@ -405,7 +410,7 @@ func _show_achievement_toast() -> void:
 	var text := UiTheme.label(tr("ACH_UNLOCKED") % ", ".join(names), 26, HORIZONTAL_ALIGNMENT_CENTER, 700)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(text)
-	add_child(panel)
+	_safe.add_child(panel)
 	panel.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
@@ -426,13 +431,20 @@ func _open_sheet(content: Control) -> void:
 		_sheet_tween.kill()
 	if _sheet:
 		_sheet.queue_free()
+	else:
+		var focused := get_viewport().gui_get_focus_owner()
+		_sheet_return = focused if focused and _safe.is_ancestor_of(focused) else null
+	# Keyboard/gamepad focus must not reach the menu behind the sheet.
+	_safe.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	# A sheet that was still sliding out when this one opened lost its queue_free
 	# with the killed tween: sweep the leftovers so no ghost stays on the layer.
 	for c in _sheet_layer.get_children():
 		if c is PanelContainer and c != _sheet:
 			c.queue_free()
 	_sheet = PanelContainer.new()
-	_sheet.add_theme_stylebox_override("panel", UiTheme.sheet())
+	var style := UiTheme.sheet()
+	style.content_margin_bottom -= _safe.offset_bottom  # gesture bar
+	_sheet.add_theme_stylebox_override("panel", style)
 	_sheet.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var box := VBoxContainer.new()
@@ -447,13 +459,19 @@ func _open_sheet(content: Control) -> void:
 		_close_sheet())
 	box.add_child(close)
 	_sheet_layer.add_child(_sheet)
+	var scroll: ScrollContainer = content.get("scroll")
+	if scroll:
+		# Never taller than the screen below the camera cut-out.
+		UiTheme.fit_scroll(scroll, _sheet, func(): return size.y - _safe.offset_top - 16.0)
 	close.grab_focus()
 	_sheet_layer.visible = true
 	_sheet_layer.modulate.a = 0.0
-	# Slide up from below the screen.
-	await get_tree().process_frame
-	if not is_instance_valid(_sheet):
-		return
+	# Slide up from below the screen, once wrapped text has settled its height.
+	var opened := _sheet
+	for i in 2:
+		await get_tree().process_frame
+		if not is_instance_valid(opened) or opened != _sheet:
+			return
 	var h := _sheet.size.y
 	_sheet.position.y = size.y
 	if _sheet_tween and _sheet_tween.is_valid():
@@ -470,6 +488,12 @@ func _close_sheet() -> void:
 		_sheet_tween.kill()
 	var s := _sheet
 	_sheet = null
+	s.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_safe.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if is_instance_valid(_sheet_return) and not _sheet_return.is_queued_for_deletion():
+		_sheet_return.grab_focus()
+	else:
+		_focus_first_card()
 	_sheet_tween = create_tween().set_parallel()
 	_sheet_tween.tween_property(s, "position:y", size.y, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_sheet_tween.tween_property(_sheet_layer, "modulate:a", 0.0, 0.22)
@@ -477,8 +501,7 @@ func _close_sheet() -> void:
 		if is_instance_valid(s):
 			s.queue_free()
 		if _sheet == null:
-			_sheet_layer.visible = false
-			_focus_first_card())
+			_sheet_layer.visible = false)
 
 
 func _spacer(h: float) -> Control:
