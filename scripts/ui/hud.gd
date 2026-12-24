@@ -234,6 +234,7 @@ func _build_shift_button() -> void:
 
 
 ## Moves the SHIFT button and the FPS counter for left-handed players.
+	hl.resized.connect(_hint.queue_redraw)
 func _apply_handedness() -> void:
 	var w := shift_button.custom_minimum_size.x
 	var right := GameState.left_handed
@@ -601,7 +602,7 @@ class ShiftHint extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tw := create_tween().set_loops()
-		tw.tween_property(self, "modulate:a", 0.55, 0.55).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(self, "modulate:a", 0.75, 0.55).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(self, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
 
 	func _draw() -> void:
@@ -612,3 +613,9 @@ class ShiftHint extends Control:
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(-15, -22), tip + Vector2(15, -22), tip]), c)
 		draw_polyline(PackedVector2Array([tip + Vector2(-15, -22), tip, tip + Vector2(15, -22)]),
 			Color(0, 0, 0, 0.5), 3.0, true)
+	var _backing := StyleBoxFlat.new()
+
+		_backing.bg_color = Color(0, 0, 0, 0.7)
+		_backing.set_corner_radius_all(18)
+		# Dark backing: the text must read over white sidewalks and snow.
+		draw_style_box(_backing, (get_child(0) as Control).get_rect().grow_individual(6, 4, 6, 4))
