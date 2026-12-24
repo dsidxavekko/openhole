@@ -22,6 +22,11 @@ uniform vec3 line_color : source_color = vec3(0.95, 0.92, 0.75);
 uniform vec3 outside_color : source_color = vec3(0.38, 0.55, 0.36);
 uniform bool simple_ground = false;
 
+// Railway theme: one road strip along Z becomes a track with a platform.
+uniform bool has_rail = false;
+uniform highp float rail_x = 0.0;
+uniform highp vec4 platform = vec4(0.0);  // x0, z0, x1, z1
+
 // Battle zone: x, z, radius; radius <= 0 disables it.
 uniform vec3 zone = vec3(0.0, 0.0, 0.0);
 
@@ -50,6 +55,32 @@ float vnoise(highp vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
 		mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Ballast, sleepers, rails and the platform. Where a cross street passes
+// (rz = 1) the asphalt stays and only the rails run through it.
+vec3 rail_color(highp vec2 p, highp vec2 w, vec3 col, float strip, float rz) {
+	highp float x = p.x - rail_x;
+	highp float ax = abs(x);
+	float open_track = strip * (1.0 - rz);
+	vec3 bed = vec3(0.36, 0.31, 0.25);
+	vec3 gravel = vec3(0.3, 0.28, 0.26);
+	if (!simple_ground) {
+		gravel *= 0.75 + 0.5 * vnoise(p * 3.0);
+		bed *= 0.85 + 0.3 * vnoise(p * 0.3);
+	}
+	col = mix(col, mix(bed, gravel, band(ax, -1.0, 2.3, w.x)), open_track);
+	// Sleepers every 1.1 m; their average colour once thinner than pixels.
+	float tie = band(mod(p.y, 1.1), 0.25, 0.75, w.y);
+	tie = mix(tie, 0.45, smoothstep(0.2, 0.5, w.y));
+	col = mix(col, vec3(0.085, 0.05, 0.03), open_track * tie * band(ax, -1.0, 1.55, w.x));
+	// Two steel rails, dark flange grooves beside them on the crossings.
+	col = mix(col, vec3(0.04), strip * rz * band(ax, 0.55, 1.05, w.x));
+	col = mix(col, vec3(0.45, 0.47, 0.52), strip * band(ax, 0.68, 0.9, w.x));
+	// Platform: paving with a yellow line along the track side.
+	float on = band(p.x, platform.x, platform.z, w.x) * band(p.y, platform.y, platform.w, w.y);
+	col = mix(col, vec3(0.42, 0.4, 0.37), on);
+	return mix(col, vec3(0.85, 0.55, 0.05), on * band(p.x, platform.x + 0.15, platform.x + 0.45, w.x));
 }
 
 // rgb = surface colour.
@@ -98,7 +129,10 @@ vec3 city_color(highp vec2 p) {
 			* step(fract(p.y / 1.7), 0.5)
 		+ rz * (band(m.x, 0.5, 2.1, w.x) + band(m.x, road - 2.1, road - 0.5, w.x))
 			* step(fract(p.x / 1.7), 0.5);
+	// 1 on the road strip that became the railway.
+	float strip = has_rail ? band(p.x, rail_x - road * 0.5, rail_x + road * 0.5, w.x) : 0.0;
 	zeb = clamp(zeb, 0.0, 1.0) * is_road;
+	zeb *= 1.0 - strip * (1.0 - rz);
 
 	// Dashed centre lines, faded out where they would be thinner than a pixel.
 	float lw = 0.12;
@@ -108,10 +142,13 @@ vec3 city_color(highp vec2 p) {
 	float dash_z = band(mod(p.x, 4.0), 0.0, 2.0, w.x);
 	float fade = 1.0 - smoothstep(0.08, 0.25, max(w.x, w.y));
 	float line = max(lx * dash_x, lz * dash_z) * fade;
-	float marks = clamp(line * 0.9 + zeb * 0.7, 0.0, 1.0);
+	float marks = clamp(line * (1.0 - strip) * 0.9 + zeb * 0.7, 0.0, 1.0);
 	vec3 road_col = mix(road_c, line_color, marks);
 
 	vec3 col = mix(block_col, road_col, is_road);
+	if (has_rail) {
+		col = rail_color(p, w, col, strip, rz);
+	}
 	float outside = max(smoothstep(half_extent - w.x, half_extent + w.x, abs(p.x)),
 		smoothstep(half_extent - w.y, half_extent + w.y, abs(p.y)));
 	return mix(col, outside_color, outside);

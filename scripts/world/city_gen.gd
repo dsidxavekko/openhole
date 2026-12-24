@@ -58,23 +58,27 @@ static func generate(seed_value: int, blocks: int, theme: int) -> Array:
 	var pal := ThemePalettes.for_theme(theme)
 	var out: Array = []
 	var half := map_extent(blocks) / 2.0
+	# The railway is the city with one road turned into a track.
+	var layout := 0 if theme == TrainRules.THEME else theme
 	for bi in blocks:
 		for bj in blocks:
 			var bx := -half + ROAD + bi * PITCH
 			var bz := -half + ROAD + bj * PITCH
 			var center := Vector2(bx + BLOCK / 2.0, bz + BLOCK / 2.0)
 			var center_t := 1.0 - clampf(center.length() / half, 0.0, 1.0)
-			var park_chance := 0.12 if theme == 0 else (0.20 if theme == 3 else 0.22)
+			var park_chance := 0.12 if layout == 0 else (0.20 if layout == 3 else 0.22)
 			if rng.randf() < park_chance:
 				_park(rng, out, bx, bz, pal)
-			elif theme == 0:
+			elif layout == 0:
 				_city_lots(rng, out, bx, bz, center_t, pal)
-			elif theme == 3:
+			elif layout == 3:
 				_mexico_lots(rng, out, bx, bz, center_t, pal)
 			else:
 				_suburb_lots(rng, out, bx, bz, pal)
 			_sidewalk(rng, out, bx, bz, pal)
 	_roads(rng, out, blocks, half, pal)
+	if theme == TrainRules.THEME:
+		return TrainRules.apply_layout(out, seed_value, blocks)
 	return out
 
 

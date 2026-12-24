@@ -14,6 +14,8 @@ var library := ModelLibrary.shared()
 var _palette: Dictionary = ThemePalettes.for_theme(0)
 var _materials := {}
 var _shapes := {}
+var _train_meshes := {}
+var _train_mat: StandardMaterial3D
 var _box := BoxMesh.new()
 var _cyl := CylinderMesh.new()
 var _sphere := SphereMesh.new()
@@ -200,3 +202,119 @@ func _add_primitive(e: Edible, kind: String, s: Vector3, c: Color) -> void:
 		_:
 			# hydrant, trash and anything else round.
 			_part(e, _cyl, s, Vector3.ZERO, c)
+
+
+## A train car: the asset kits have none, so it is built from primitives merged
+## into one vertex-coloured mesh per car type (one draw call each, one shared
+## material). The nose points to +Z.
+func build_train_car(car: String) -> Edible:
+	var size := TrainRules.size_of(car)
+	var e := Edible.new()
+	e.kind = "train"
+	e.extent = size.z
+	e.height = size.y
+	e.size = size
+	e.fit_size = HoleRules.fit_size(e.extent, size.y)
+	e.points = TrainRules.points(size)
+	e.mass = clampf(size.x * size.y * size.z * 25.0, 1.0, 4000.0)
+	e.collision_layer = EDIBLE_LAYER
+	e.collision_mask = GROUND_LAYER | EDIBLE_LAYER
+	e.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	e.freeze = true
+	var col := CollisionShape3D.new()
+	col.shape = _box_shape(size)
+	e.add_child(col)
+	# One holder, so the car shrinks as a whole while it sinks.
+	var mi := MeshInstance3D.new()
+	mi.mesh = _train_mesh(car)
+	e.add_child(mi)
+	return e
+
+
+func _train_mesh(car: String) -> ArrayMesh:
+	if _train_meshes.has(car):
+		return _train_meshes[car]
+	var size := TrainRules.size_of(car)
+	var w := size.x
+	var h := size.y
+	var l := size.z
+	var y := -h / 2.0
+	var parts: Array = []   # [mesh, scale, offset, colour, basis]
+	var dark := Color("2b2d33")
+	var glass := Color("bfe3f5")
+	# Underframe and two bogies of wheels.
+	parts.append([_box, Vector3(w * 0.9, 0.35, l), Vector3(0, y + 0.75, 0), dark])
+	var axle := Basis(Vector3.BACK, PI / 2.0)
+	for z in [-l / 2.0 + 0.8, -l / 2.0 + 1.9, l / 2.0 - 1.9, l / 2.0 - 0.8]:
+		parts.append([_cyl, Vector3(0.9, w * 0.86, 0.9), Vector3(0, y + 0.45, z), Color("17181c"), axle])
+	match car:
+		"loco":
+			var red := Color("c1352b")
+			# Long hood in front, tall cab at the back.
+			parts.append([_box, Vector3(w * 0.82, 1.7, l * 0.58), Vector3(0, y + 1.75, l * 0.19), red])
+			parts.append([_box, Vector3(w, 2.6, l * 0.34), Vector3(0, y + 2.2, -l * 0.29), red])
+			parts.append([_box, Vector3(w * 1.02, 0.6, l * 0.28), Vector3(0, y + 2.75, -l * 0.29), glass])
+			parts.append([_box, Vector3(w * 1.04, 0.2, l * 0.37), Vector3(0, y + 3.5, -l * 0.29), dark])
+			parts.append([_box, Vector3(w * 0.84, 0.25, l * 0.6), Vector3(0, y + 1.3, l * 0.19), Color("f4d35e")])
+			parts.append([_cyl, Vector3(0.6, 0.9, 0.6), Vector3(0, y + 3.0, l * 0.3), dark])
+			parts.append([_box, Vector3(w * 0.5, 0.3, 0.2), Vector3(0, y + 2.1, l * 0.49), Color("fff3b0")])
+			parts.append([_box, Vector3(w, 0.5, 0.3), Vector3(0, y + 0.7, l / 2.0 - 0.15), Color("f4d35e")])
+		"passenger":
+			parts.append([_box, Vector3(w, 1.9, l), Vector3(0, y + 1.85, 0), Color("2f6690")])
+			for i in 4:
+				parts.append([_box, Vector3(w * 1.02, 0.65, l * 0.16), Vector3(0, y + 2.15, -l * 0.33 + i * l * 0.22), glass])
+			parts.append([_box, Vector3(w * 1.01, 0.18, l * 1.0), Vector3(0, y + 1.45, 0), Color("f2e9e4")])
+			parts.append([_box, Vector3(w * 0.86, 0.2, l * 0.96), Vector3(0, y + 2.9, 0), Color("c9ced6")])
+		"box":
+			parts.append([_box, Vector3(w, 2.0, l * 0.96), Vector3(0, y + 1.9, 0), Color("9c5b34")])
+			# Sliding doors and ribs.
+			parts.append([_box, Vector3(w * 1.02, 1.7, l * 0.3), Vector3(0, y + 1.8, 0), Color("7a4326")])
+			for z in [-l * 0.32, l * 0.32]:
+				parts.append([_box, Vector3(w * 1.03, 2.0, 0.16), Vector3(0, y + 1.9, z), Color("6b3a22")])
+			parts.append([_box, Vector3(w * 0.9, 0.18, l), Vector3(0, y + 2.95, 0), Color("6c6f75")])
+		"tank":
+			var along := Basis(Vector3.RIGHT, PI / 2.0)
+			parts.append([_cyl, Vector3(w * 0.96, l * 0.92, 2.1), Vector3(0, y + 1.95, 0), Color("d8d8d2"), along])
+			for z in [-l * 0.25, l * 0.25]:
+				parts.append([_cyl, Vector3(w, 0.3, 2.16), Vector3(0, y + 1.95, z), Color("3a3d44"), along])
+			parts.append([_cyl, Vector3(0.9, 0.4, 0.9), Vector3(0, y + 2.95, 0), Color("e76f51")])
+	var mesh := _merge(parts)
+	if _train_mat == null:
+		_train_mat = StandardMaterial3D.new()
+		_train_mat.vertex_color_use_as_albedo = true
+		_train_mat.vertex_color_is_srgb = true
+		_train_mat.roughness = 0.7
+	mesh.surface_set_material(0, _train_mat)
+	_train_meshes[car] = mesh
+	return mesh
+
+
+## Bakes primitive parts into one surface. A part's basis turns the unit mesh
+## after it has been scaled.
+func _merge(parts: Array) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for part in parts:
+		var src: Array = (part[0] as PrimitiveMesh).get_mesh_arrays()
+		var turn: Basis = part[4] if part.size() > 4 else Basis.IDENTITY
+		var shape: Basis = turn * Basis.from_scale(part[1])
+		var normal_basis := shape.inverse().transposed()
+		var first := verts.size()
+		for v: Vector3 in src[Mesh.ARRAY_VERTEX]:
+			verts.append(shape * v + part[2])
+			colors.append(part[3])
+		for n: Vector3 in src[Mesh.ARRAY_NORMAL]:
+			normals.append((normal_basis * n).normalized())
+		for i: int in src[Mesh.ARRAY_INDEX]:
+			indices.append(first + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

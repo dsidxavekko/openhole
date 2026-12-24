@@ -33,6 +33,10 @@ const BUILDING_WINTER := [Color("c5d3e0"), Color("a9b8c9"), Color("e4ebf2"), Col
 const CAR_WINTER := [Color("c1121f"), Color("e9ecef"), Color("2b4a6f"), Color("adb5bd"),
 	Color("1d3557"), Color("f1faee"), Color("495057"), Color("e76f51")]
 
+## Railway: brick, ochre and soot, a faint warm wash.
+const BUILDING_RAILWAY := [Color("c97b5a"), Color("a8553f"), Color("d9b38c"), Color("8c8f94"),
+	Color("b9a28a"), Color("e3cfa8"), Color("7d8a78"), Color("c4906c")]
+
 const CITY := {
 	"building": BUILDING_CITY,
 	"house": HOUSE_STOCK,
@@ -72,6 +76,18 @@ const WINTER := {
 	"trash": Color("3a5a40"),
 	"mailbox": Color("1d4ed8"),
 }
+const RAILWAY := {
+	"building": BUILDING_RAILWAY,
+	"house": HOUSE_STOCK,
+	"car": CAR_CITY,
+	"shirt": SHIRT_CITY,
+	"car_tint": Color(0.97, 0.93, 0.87),
+	"person_tint": Color(0.98, 0.95, 0.9),
+	"prop_tint": Color(0.95, 0.91, 0.85),
+	"hydrant": Color("d62828"),
+	"trash": Color("3a5a40"),
+	"mailbox": Color("1d4ed8"),
+}
 
 
 ## `theme` is a GameState.MapTheme value (kept as int so core stays autoload-free).
@@ -81,6 +97,7 @@ static func for_theme(theme: int) -> Dictionary:
 		2: return NIGHT
 		3: return MEXICO
 		4: return WINTER
+		5: return RAILWAY
 		_: return CITY
 
 

@@ -312,6 +312,58 @@ func _init() -> void:
 			stock_house = false
 	_check(stock_house, "suburb houses keep the stock look")
 
+	print("Railway")
+	var rail := CityGen.generate(42, 5, 5)
+	_check(_hash(rail) == 3636656865, "railway seed 42 layout is pinned")
+	_check(_hash(rail) == _hash(CityGen.generate(42, 5, 5)) and _hash(rail) != _hash(CityGen.generate(43, 5, 5)),
+		"railway is deterministic per seed")
+	_check(_hash(CityGen.generate(42, 5, 0)) == 3394065743, "building the railway leaves the city alone")
+	for blocks in [2, 5, 6]:
+		var rx := TrainRules.rail_x(blocks)
+		var deck := TrainRules.platform(blocks)
+		var on_track := 0
+		var on_platform := 0
+		for sp in CityGen.generate(42, blocks, 5):
+			var hx: float = (absf(cos(sp.r)) * sp.s.x + absf(sin(sp.r)) * sp.s.z) / 2.0
+			if absf(sp.p.x - rx) - hx < TrainRules.CLEARANCE:
+				on_track += 1
+			if sp.p.x > deck.x and sp.p.x < deck.z and sp.p.z > deck.y and sp.p.z < deck.w:
+				on_platform += 1
+		_check(absf(rx) <= CityGen.PITCH / 2.0 + 0.01, "the track is central with %d blocks" % blocks)
+		_check(on_track == 0, "nothing stands on the track with %d blocks (%d)" % [blocks, on_track])
+		_check(on_platform >= 20, "the station is furnished with %d blocks (%d)" % [blocks, on_platform])
+	var wagon := TrainRules.WAGON_SIZE
+	var loco := TrainRules.LOCO_SIZE
+	var wagon_fit := HoleRules.fit_size(wagon.z, wagon.y)
+	var loco_fit := HoleRules.fit_size(loco.z, loco.y)
+	_check(HoleRules.fits(wagon_fit, HoleRules.radius_for_level(7))
+		and not HoleRules.fits(wagon_fit, HoleRules.radius_for_level(6)), "a wagon needs level 7")
+	_check(HoleRules.fits(loco_fit, HoleRules.radius_for_level(8))
+		and not HoleRules.fits(loco_fit, HoleRules.radius_for_level(7)), "the locomotive needs level 8")
+	_check(TrainRules.points(wagon) == 3 * HoleRules.points_for_size(wagon)
+		and TrainRules.points(loco) > TrainRules.points(wagon), "train cars are worth chasing")
+	_check(TrainRules.braking([false, false, true, false, false]) == [false, false, false, true, true],
+		"cars behind a taken one brake, the front drives on")
+	_check(TrainRules.braking([true, false, false]) == [false, true, true], "losing the locomotive stops the train")
+	_check(TrainRules.braking([false, true, false, true, false]) == [false, false, true, false, true],
+		"a second gap changes nothing behind the first")
+	var v := TrainRules.SPEED
+	var rolled := 0.0
+	var ticks := 0
+	while v > 0.0 and ticks < 600:
+		v = TrainRules.brake_speed(v, 1.0 / 60.0)
+		rolled += v / 60.0
+		ticks += 1
+	_check(v == 0.0 and ticks > 45 and ticks < 120, "braking is smooth (%d ticks)" % ticks)
+	_check(absf(rolled - TrainRules.stop_distance(TrainRules.SPEED)) < 0.2
+		and rolled < wagon.z + TrainRules.COUPLING, "a braked car stops within one car length (%.1f)" % rolled)
+	_check(TrainRules.closes(0.0, 6.4, 1.0, 8.0, false, 20.0), "a crossing closes ahead of the train")
+	_check(not TrainRules.closes(0.0, 6.4, 1.0, 8.0, false, -20.0), "and opens behind it")
+	_check(TrainRules.closes(0.0, 6.4, 1.0, 0.0, true, 6.0)
+		and not TrainRules.closes(0.0, 6.4, 1.0, 0.0, true, 12.0), "a standing car closes only its own crossing")
+	_check(TrainRules.under_car(1.0, 2.0, 3.5, 6.4) and not TrainRules.under_car(5.0, 0.0, 3.5, 6.4),
+		"a hole beside the track does not take a wagon")
+
 	print("ThemePalettes")
 	var pal_city := ThemePalettes.for_theme(0)
 	var pal_mexico := ThemePalettes.for_theme(3)

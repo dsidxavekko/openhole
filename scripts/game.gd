@@ -77,6 +77,8 @@ var _burst_next := 0
 var _last_tick := -1
 var _best_item := 0
 var demolition: Demolition
+## Only on the Railway theme.
+var train: Train = null
 var _last_tick_us := 0
 ## Breakables that reached a hole this tick: [edible, hole, whole_fits].
 var _breaking: Array = []
@@ -300,6 +302,14 @@ func _build_environment() -> void:
 		env.ambient_light_energy = 0.6
 		sun.light_color = Color(0.92, 0.96, 1.0)
 		sun.light_energy = 0.95
+	elif _theme() == GameState.MapTheme.RAILWAY:
+		# Hazy late afternoon over the yards: a low, warm sun.
+		env.background_color = Color("c8d3d8")
+		env.ambient_light_color = Color(0.84, 0.84, 0.88)
+		env.ambient_light_energy = 0.5
+		sun.light_color = Color(1.0, 0.91, 0.79)
+		sun.light_energy = 1.05
+		sun.rotation_degrees = Vector3(-50, -42, 0)
 
 	camera = Camera3D.new()
 	camera.fov = 50.0
@@ -359,6 +369,14 @@ func _build_ground(half: float) -> void:
 		ground_mat.set_shader_parameter("road_color", Color("5d6571"))
 		ground_mat.set_shader_parameter("line_color", Color("e9edf2"))
 		ground_mat.set_shader_parameter("outside_color", Color("d9e2ec"))
+	elif _theme() == GameState.MapTheme.RAILWAY:
+		ground_mat.set_shader_parameter("grass_color", Color("869660"))
+		ground_mat.set_shader_parameter("walk_color", Color("b7ada0"))
+		ground_mat.set_shader_parameter("road_color", Color("4d4c50"))
+		ground_mat.set_shader_parameter("outside_color", Color("74834f"))
+		ground_mat.set_shader_parameter("has_rail", true)
+		ground_mat.set_shader_parameter("rail_x", TrainRules.rail_x(_blocks()))
+		ground_mat.set_shader_parameter("platform", TrainRules.platform(_blocks()))
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = ground_mat
@@ -384,6 +402,9 @@ func _spawn_city(seed_value: int, blocks: int) -> void:
 		if e.moving:
 			_add_mover(e)
 	_sort_lanes()
+	if _theme() == GameState.MapTheme.RAILWAY:
+		train = Train.new()
+		train.setup(self, factory, blocks)
 
 
 func _spawn_holes() -> void:
@@ -746,6 +767,11 @@ func _swallow_step() -> void:
 					continue
 				var touching := d <= r + e.extent * 0.5 + 0.3
 				var pulled := e.magnetic and d < mr
+				# A moving wagon only leaves the rails when the hole gets under it,
+				# or with the Magnet bonus (every hole has a weak pull of its own).
+				if e.moving and Train.is_car(e) and not TrainRules.under_car(dx, dz, r, e.extent) \
+						and not (pulled and h.has_effect(Powerup.Kind.MAGNET)):
+					continue
 				if not (touching or pulled):
 					continue
 				_wake(e)
@@ -855,6 +881,8 @@ func _stop_line(front: float, dsign: float) -> float:
 
 func _traffic_step(delta: float) -> void:
 	_traffic_time += delta
+	if train != null:
+		train.step(delta)
 	# A car that wrapped around is now the last one in its lane: re-sort right away,
 	# otherwise it keeps the leader slot and drives through the car in front of it.
 	var wrapped_lanes: Array[String] = []
@@ -863,6 +891,8 @@ func _traffic_step(delta: float) -> void:
 		var horizontal: bool = (key as String).begins_with("h")
 		var green := _green(horizontal)
 		var leader_back := INF
+		# Cars between the railway and the next crossing (see Train.limit).
+		var queued := 0.0
 		for i in range(1, list.size()):
 			var e = list[i]
 			if not is_instance_valid(e) or not e.moving:
@@ -879,6 +909,9 @@ func _traffic_step(delta: float) -> void:
 			if leader_back < INF:
 				target = minf(target, leader_back - half_len - 1.5)
 			target = maxf(target, s)
+			if train != null and horizontal:
+				target = train.limit(e.position.z, dsign, s, half_len, target, queued)
+				queued += train.queue_length(dsign, target, half_len)
 			leader_back = target - half_len
 			var p: Vector3 = e.position + fwd * (target - s)
 			var wrapped := false
@@ -888,6 +921,11 @@ func _traffic_step(delta: float) -> void:
 			elif not horizontal and absf(p.z) > half_extent - 2.0 and signf(p.z) == dsign:
 				p.z -= dsign * (half_extent * 2.0 - 4.0)
 				wrapped = true
+			# A queue at a closed crossing can reach the map edge: wait there
+			# instead of reappearing inside it.
+			if wrapped and train != null and _lane_tail(list) < p.dot(fwd) + half_len + 1.5:
+				p = e.position
+				wrapped = false
 			e.position = p
 			if wrapped:
 				e.reset_physics_interpolation()
@@ -896,6 +934,16 @@ func _traffic_step(delta: float) -> void:
 					wrapped_lanes.append(key)
 	for key in wrapped_lanes:
 		_sort_lane(key)
+
+
+## Rear end of the last car of a lane, along its driving direction.
+func _lane_tail(list: Array) -> float:
+	var tail := INF
+	for i in range(1, list.size()):
+		var e = list[i]
+		if is_instance_valid(e) and e.moving:
+			tail = minf(tail, e.position.dot(e.transform.basis.z) - e.extent * 0.5)
+	return tail
 
 
 # --- Powerups --------------------------------------------------------------
@@ -918,6 +966,8 @@ func _spawn_powerup() -> void:
 		var road := -half_extent + CityGen.ROAD / 2.0 + randi_range(0, blocks) * CityGen.PITCH
 		var along := randf_range(-bound, bound) * 0.9
 		p.position = Vector3(along, 1.6, road) if randf() < 0.5 else Vector3(road, 1.6, along)
+	if train != null:
+		p.position.x = train.off_track(p.position.x)
 	powerups.append(p)
 
 
@@ -1061,9 +1111,13 @@ func _eat(e: Edible, h: Hole) -> void:
 				gained = (h.controller as BotAI).scale_gain(gained)
 		h.add_points(gained)
 		if h == player:
-			eaten_count += 1
+			# Cars of a later train are not part of the city's totals.
+			var counted := not e.has_meta("bonus")
+			if counted:
+				eaten_count += 1
 			if not shifted:
-				eaten_points += e.points
+				if counted:
+					eaten_points += e.points
 				_best_item = maxi(_best_item, e.whole_points if debris else e.points)
 		if _me(h):
 			_eat_feedback(e, h, gained)

@@ -58,6 +58,8 @@ func _ready() -> void:
 	_streams["boom"] = _sweep(0.55, 150.0, 36.0, 0.8, 0.8)
 	# Pop: a small bubble surfacing, for respawning holes.
 	_streams["pop"] = _sweep(0.16, 320.0, 950.0, 0.0, 0.4)
+	# Train horn: a high blast, then a lower, longer one.
+	_streams["horn"] = _horn([[370.0, 466.0, 0.35], [294.0, 370.0, 0.75]], 0.3)
 
 
 func _exit_tree() -> void:
@@ -229,4 +231,19 @@ func _notes(freqs: Array, step: float, tail: float, gain: float) -> AudioStreamW
 			var s := sin(ph) + 0.3 * sin(ph * 3.0) / 3.0
 			var env := minf(1.0, i / (0.004 * RATE)) * pow(1.0 - t, 1.3)
 			out[start + i] += s * env * gain
+	return _to_wav(out)
+
+
+## Reedy two-note chords one after another: [low Hz, high Hz, seconds] each.
+func _horn(blasts: Array, gain: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	for b in blasts:
+		var n := int(b[2] * RATE)
+		for i in n:
+			var s := 0.0
+			for f: float in [b[0], b[1]]:
+				var ph := TAU * f * i / RATE
+				s += sin(ph) + 0.5 * sin(ph * 2.0) + 0.3 * sin(ph * 3.0)
+			var env := minf(1.0, minf(i, n - i) / (0.04 * RATE))
+			out.append(s * 0.4 * env * gain)
 	return _to_wav(out)
