@@ -48,6 +48,7 @@ func _ready() -> void:
 		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		m.modulate = Color.WHITE if ok else Color(1, 1, 1, 0.6)
 		body.add_child(m)
+	_add_weekly(body)
 	var line2 := ColorRect.new()
 	line2.color = Color(1, 1, 1, 0.1)
 	line2.custom_minimum_size.y = 2
@@ -67,6 +68,43 @@ func _ready() -> void:
 		var row := UiTheme.label(text, 24, HORIZONTAL_ALIGNMENT_LEFT, 600 if got else 500)
 		row.modulate = Color.WHITE if got else Color(1, 1, 1, 0.55)
 		list.add_child(row)
+
+
+func _add_weekly(body: VBoxContainer) -> void:
+	var line := ColorRect.new()
+	line.color = Color(1, 1, 1, 0.1)
+	line.custom_minimum_size.y = 2
+	body.add_child(line)
+	body.add_child(UiTheme.label(tr("WEEKLY_TITLE"), 32, HORIZONTAL_ALIGNMENT_CENTER, 800))
+	var goal := GameState.weekly_status()
+	var ok: bool = goal.progress >= goal.need
+	_weekly_line(body, ("✓  " if ok else "•  ") + tr(goal.text) % goal.need, ok)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 16
+	bar.max_value = goal.need
+	bar.value = goal.progress
+	bar.add_theme_stylebox_override("background", UiTheme.rounded(Color(1, 1, 1, 0.12), 8))
+	bar.add_theme_stylebox_override("fill", UiTheme.rounded(UiTheme.ACCENT, 8))
+	body.add_child(bar)
+	_weekly_line(body, "%d / %d  ·  %s" % [goal.progress, goal.need,
+		tr("WEEKLY_DAYS_LEFT") % WeeklyChallenge.days_left(GameState.daily_seed())], true)
+	var done := int(Save.get_record("weekly_done"))
+	var reward := tr("WEEKLY_DONE_COUNT") % done
+	# The first weekly skin still locked, if any.
+	for i in Skins.count():
+		var need: Array = Skins.get_skin(i).need
+		if need[0] == "weekly_done" and done < int(need[1]):
+			reward = tr("WEEKLY_REWARD") % [tr(Skins.get_skin(i).name), done, need[1]]
+			break
+	_weekly_line(body, reward, false)
+
+
+func _weekly_line(body: VBoxContainer, text: String, bright: bool) -> void:
+	var label := UiTheme.label(text, 24, HORIZONTAL_ALIGNMENT_LEFT, 600 if bright else 500)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.modulate = Color.WHITE if bright else Color(1, 1, 1, 0.6)
+	body.add_child(label)
 
 
 func _row(box: VBoxContainer, text: String) -> void:

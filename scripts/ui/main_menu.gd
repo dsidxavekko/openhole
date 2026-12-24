@@ -164,6 +164,12 @@ func _build() -> void:
 	box.add_child(_cards)
 	_fill_cards()
 
+	var weekly := GameState.weekly_status()
+	var hint := UiTheme.label(("✓  " if weekly.progress >= weekly.need else "")
+		+ tr("WEEKLY_PROGRESS") % [weekly.progress, weekly.need], 24, HORIZONTAL_ALIGNMENT_CENTER, 600)
+	hint.modulate = Color(1, 1, 1, 0.7)
+	box.add_child(hint)
+
 	safe.add_child(_make_bottom_bar())
 
 	_sheet_layer = Control.new()

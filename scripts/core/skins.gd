@@ -18,6 +18,8 @@ const LIST := [
 	{"name": "SKIN_GOLD", "color": Color("ffc300"), "pattern": Pattern.SHIMMER, "need": ["battle_wins", 5]},
 	{"name": "SKIN_PHASE", "color": Color("e0aaff"), "pattern": Pattern.PULSE, "need": ["shift_kills", 3]},
 	{"name": "SKIN_RAINBOW", "color": Color("ffffff"), "pattern": Pattern.RAINBOW, "need": ["total_eaten", 5000]},
+	{"name": "SKIN_COBALT", "color": Color("3d5bff"), "pattern": Pattern.DOTS, "need": ["weekly_done", 1]},
+	{"name": "SKIN_EMERALD", "color": Color("00b368"), "pattern": Pattern.SHIMMER, "need": ["weekly_done", 4]},
 ]
 
 ## Text shown under a locked skin, per record key.
@@ -27,6 +29,7 @@ const NEED_TEXT := {
 	"battle_wins": "NEED_BATTLE_WINS",
 	"total_eaten": "NEED_EATEN",
 	"shift_kills": "NEED_SHIFT_KILLS",
+	"weekly_done": "NEED_WEEKLY",
 }
 
 

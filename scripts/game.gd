@@ -1886,6 +1886,7 @@ func _finish() -> void:
 				if DailyMissions.is_done(fresh, i):
 					Save.add_counter("missions_done")
 					lines.append(tr("MISSION_DONE") % (tr(missions[i].text) % missions[i].need))
+		lines.append_array(GameState.submit_weekly(match_stats))
 		var before := Skins.unlocked_set(stats_before)
 		for i in Skins.unlocked_set(Skins.current_stats()):
 			if not before.has(i):

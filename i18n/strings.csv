@@ -186,3 +186,18 @@ CROWN_YOURS,The crown is yours!,Корона твоя!
 BOUNTY,Bounty! +%d,Бонус за лідера! +%d
 FEED_BOUNTY,%s claimed the bounty,%s забирає бонус за лідера
 LEADERS_EATEN,Leaders eaten: %d,Лідерів з'їдено: %d
+WEEKLY_TITLE,Weekly challenge,Виклик тижня
+WEEKLY_EATEN,Eat %d things this week,З'їсти %d предметів за тиждень
+WEEKLY_SHIFT_KILLS,Swallow %d holes in Shift this week,Проковтнути %d дір на Зсуві за тиждень
+WEEKLY_POWERUPS,Take %d power-ups this week,Підібрати %d бонусів за тиждень
+WEEKLY_POINTS,Score %d points this week,Набрати %d очок за тиждень
+WEEKLY_SHIFTS,Use Shift %d times this week,Використати Зсув %d разів за тиждень
+WEEKLY_LEADERS,Swallow %d crowned leaders this week,Проковтнути %d лідерів із короною за тиждень
+WEEKLY_PROGRESS,Weekly challenge: %d / %d,Виклик тижня: %d / %d
+WEEKLY_COMPLETE,Weekly challenge completed: %s!,Виклик тижня виконано: %s!
+WEEKLY_DAYS_LEFT,Days left: %d,Залишилося днів: %d
+WEEKLY_REWARD,Reward skin: %s (challenges: %d / %d),Скін у нагороду: %s (викликів: %d / %d)
+WEEKLY_DONE_COUNT,Weekly challenges done: %d,Виконано викликів тижня: %d
+NEED_WEEKLY,Weekly challenges: %d,Викликів тижня: %d
+SKIN_COBALT,Cobalt,Кобальт
+SKIN_EMERALD,Emerald,Смарагд

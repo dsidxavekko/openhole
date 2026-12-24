@@ -196,6 +196,32 @@ func daily_mod() -> int:
 	return DailyMods.for_seed(daily_seed()) if daily and mode == Mode.SOLO else DailyMods.Kind.NONE
 
 
+## The weekly goal and how far this week has got, as {stat, text, need, progress}.
+func weekly_status() -> Dictionary:
+	var week := DailyDate.monday_of(daily_seed())
+	var out := WeeklyChallenge.for_week(week)
+	out.progress = WeeklyChallenge.progress_in(int(Save.get_setting("weekly_week", 0)),
+		int(Save.get_setting("weekly_progress", 0)), week)
+	return out
+
+
+## Adds a finished match to the week it started in; returns its results lines.
+func submit_weekly(match_stats: Dictionary) -> Array:
+	var next := WeeklyChallenge.after_match(int(Save.get_setting("weekly_week", 0)),
+		int(Save.get_setting("weekly_progress", 0)), bool(Save.get_setting("weekly_paid", false)),
+		daily_seed(), today(), match_stats)
+	if next.is_empty():
+		return []
+	Save.set_setting("weekly_week", next.week)
+	Save.set_setting("weekly_progress", next.progress)
+	Save.set_setting("weekly_paid", next.paid)
+	var goal := WeeklyChallenge.for_week(next.week)
+	if next.completed:
+		Save.add_counter("weekly_done")
+		return [tr("WEEKLY_COMPLETE") % (tr(goal.text) % goal.need)]
+	return [tr("WEEKLY_PROGRESS") % [next.progress, goal.need]]
+
+
 ## Bitmask of today's finished missions (0 on a new day).
 func missions_mask() -> int:
 	if int(Save.get_setting("missions_day", 0)) != daily_seed():

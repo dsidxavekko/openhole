@@ -131,7 +131,7 @@ func _init() -> void:
 	print("Skins")
 	_check(Skins.unlocked_with({}, 0) and Skins.unlocked_with({}, 1), "first skins are free")
 	_check(not Skins.unlocked_with({}, Skins.count() - 1), "last skin starts locked")
-	var all := {"classic": 1e9, "solo": 100, "battle_wins": 1e9, "total_eaten": 1e9, "shift_kills": 1e9}
+	var all := {"classic": 1e9, "solo": 100, "battle_wins": 1e9, "total_eaten": 1e9, "shift_kills": 1e9, "weekly_done": 1e9}
 	_check(Skins.unlocked_set(all).size() == Skins.count(), "every skin can be unlocked")
 	var phase := -1
 	for i in Skins.count():
@@ -740,6 +740,55 @@ func _init() -> void:
 	king.set_crown(false)
 	_check(crowned and not king.has_crown(), "the crown can be put on and taken off")
 	king.free()
+
+	print("Weekly challenge")
+	_check(DailyDate.monday_of(20261224) == 20261221, "a Thursday belongs to its Monday")
+	_check(DailyDate.monday_of(20261221) == 20261221, "a Monday is its own week")
+	_check(DailyDate.monday_of(20261227) == 20261221, "Sunday closes the week")
+	_check(DailyDate.monday_of(20270102) == 20261228, "a week runs across the year end")
+	_check(DailyDate.monday_of(20270301) == 20270301 and DailyDate.monday_of(20270228) == 20270222,
+		"a week turns over at a month end")
+	_check(WeeklyChallenge.days_left(20261221) == 7 and WeeklyChallenge.days_left(20261227) == 1, "days left count today")
+	var goal := WeeklyChallenge.for_week(20261221)
+	_check(WeeklyChallenge.for_week(20261221) == goal, "the goal is stable for a week")
+	for flag in [false, true]:
+		var repeated := false
+		var kinds_seen := {}
+		var previous := ""
+		var week := 20261005
+		for i in 80:
+			var stat: String = WeeklyChallenge.for_week(week, flag).stat
+			repeated = repeated or stat == previous
+			previous = stat
+			kinds_seen[stat] = true
+			week = DailyDate.days_before(week, -7)
+		_check(not repeated, "no kind repeats in 80 weeks (leaders %s)" % flag)
+		_check(kinds_seen.size() == WeeklyChallenge.KINDS.size() - (0 if flag else 1), "every allowed kind comes up (leaders %s)" % flag)
+		_check(kinds_seen.has("leaders") == flag, "leader weeks follow the flag (%s)" % flag)
+	var need: int = goal.need
+	var half_gain := {goal.stat: need / 2}
+	var first := WeeklyChallenge.after_match(0, 0, false, 20261221, 20261221, half_gain)
+	_check(first.week == 20261221 and first.progress == need / 2 and not first.completed, "a match adds progress")
+	var second := WeeklyChallenge.after_match(first.week, first.progress, first.paid, 20261227, 20261227, {goal.stat: need})
+	_check(second.progress == need and second.completed and second.paid, "progress accumulates and completes")
+	_check(WeeklyChallenge.after_match(second.week, second.progress, second.paid, 20261227, 20261227, half_gain).is_empty(),
+		"a week pays out once")
+	_check(WeeklyChallenge.after_match(0, 0, false, 20261221, 20261221, {}).is_empty(), "no gain, nothing to store")
+	_check(WeeklyChallenge.after_match(20261228, 3, false, 20261227, 20261228, half_gain).is_empty(),
+		"a late result leaves the newer week alone")
+	var crossed := WeeklyChallenge.after_match(20261221, 1, false, 20261227, 20261228, {goal.stat: 1})
+	_check(crossed.week == 20261221 and crossed.progress == 2, "a match across midnight counts for its starting week")
+	var next_goal := WeeklyChallenge.for_week(20261228)
+	var rolled := WeeklyChallenge.after_match(20261221, need, true, 20261228, 20261228, {next_goal.stat: 1})
+	_check(rolled.week == 20261228 and rolled.progress == 1 and not rolled.paid, "a new week starts from zero")
+	_check(WeeklyChallenge.progress_in(20261221, need, 20261228) == 0, "old progress is not shown in a new week")
+	var weekly_skins := 0
+	for i in Skins.count():
+		var n: Array = Skins.get_skin(i).need
+		if n[0] == "weekly_done":
+			weekly_skins += 1
+			_check(Skins.unlocked_with({"weekly_done": n[1]}, i) and not Skins.unlocked_with({}, i), "weekly skin %d unlocks" % i)
+	_check(weekly_skins == 2 and Skins.get_skin(Skins.count() - 1).name == "SKIN_EMERALD", "weekly skins are appended last")
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
