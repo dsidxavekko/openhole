@@ -134,6 +134,7 @@ func _ready() -> void:
 	if attract:
 		return
 
+	Sfx.music("match")
 	_make_bursts()
 	if mod == DailyMods.Kind.HEAD_START:
 		player.set_points(HoleRules.points_for_level(DailyMods.start_level(mod)))
@@ -491,6 +492,7 @@ func _physics_process(delta: float) -> void:
 			return
 	else:
 		time_left -= delta
+		Sfx.music_rate(MusicSynth.tempo_for(time_left))
 	_vibrate_cooldown -= delta
 	if _shift_chain_timer > 0.0:
 		_shift_chain_timer -= delta
@@ -1825,6 +1827,7 @@ func _finish() -> void:
 			GameState.pending_achievements.append(ach_name)
 	if not GameState.daily:
 		lines.append(tr("MAP_SEED") % GameState.map_seed)
+	Sfx.music("")
 	Sfx.play("end")
 	var letter := ShareCode.letter_for(GameState.mode_key(), GameState.daily)
 	var shared_score := int(round(snappedf(_percent(), 0.1) * 10.0)) if mode == GameState.Mode.SOLO else player.points

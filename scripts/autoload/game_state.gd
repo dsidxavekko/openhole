@@ -40,6 +40,8 @@ var bot_count := 7
 var difficulty: int = Difficulty.NORMAL
 var vibration := true
 var volume := 0.8
+## Music only; `volume` is the master.
+var music_volume := 0.5
 var shake := true
 var show_fps := false
 var skin := 0
@@ -72,6 +74,7 @@ func _ready() -> void:
 	difficulty = clampi(Save.get_setting("difficulty", Difficulty.NORMAL), 0, 2)
 	vibration = Save.get_setting("vibration", true)
 	volume = Save.get_setting("volume", 0.8)
+	music_volume = Save.get_setting("music", 0.5)
 	shake = Save.get_setting("shake", true)
 	show_fps = Save.get_setting("fps", false)
 	skin = clampi(Save.get_setting("skin", 0), 0, Skins.count() - 1)

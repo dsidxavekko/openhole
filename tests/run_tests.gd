@@ -689,5 +689,33 @@ func _init() -> void:
 	_check(absi(kept - 40) <= 1, "fractions of one-point things add up (%d)" % kept)
 	ramp_hole.free()
 
+	print("Music")
+	_check(is_equal_approx(MusicSynth.tempo_for(60.0), 1.0), "normal tempo until the last seconds")
+	_check(is_equal_approx(MusicSynth.tempo_for(0.0), MusicSynth.TEMPO_MAX), "fastest at the end")
+	_check(MusicSynth.tempo_for(5.0) > MusicSynth.tempo_for(15.0), "the tempo rises")
+	for track in MusicSynth.TRACKS:
+		var job := MusicSynth.render(track)
+		var wave := job.samples
+		var seconds := float(wave.size()) / MusicSynth.RATE
+		var peak := 0.0
+		var power := 0.0
+		var jump := 0.0
+		for i in wave.size():
+			peak = maxf(peak, absf(wave[i]))
+			power += wave[i] * wave[i]
+			jump = maxf(jump, absf(wave[i] - wave[i - 1 if i else 0]))
+		var seam := absf(wave[0] - wave[wave.size() - 1])
+		_check(seconds >= 12.0 and seconds <= 20.01, "%s loop is 12-20 s (%.1f)" % [track, seconds])
+		_check(job.stream.data.size() == wave.size() * 2 and job.stream.loop_end == wave.size()
+			and job.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, track + " stream loops as a whole")
+		_check(seam < 0.05 and seam <= jump, "%s loop point has no click (%.3f)" % [track, seam])
+		_check(is_equal_approx(snappedf(peak, 0.001), MusicSynth.PEAK), "%s leaves headroom (%.3f)" % [track, peak])
+		_check(sqrt(power / wave.size()) > 0.05, track + " is not silent")
+		var sliced := MusicSynth.new(track)
+		var frames := 1
+		while not sliced.step(3000):
+			frames += 1
+		_check(frames > 1 and sliced.stream.data == job.stream.data, track + " is the same built in slices")
+
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)

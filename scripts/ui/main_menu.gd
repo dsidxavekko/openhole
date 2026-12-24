@@ -40,6 +40,7 @@ func _ready() -> void:
 			return
 		call_deferred("_start", GameState.mode, GameState.daily)
 		return
+	Sfx.music("menu")
 	_start_background()
 	_build()
 	# First launch: explain the game once. Screenshots and smoke runs skip it.

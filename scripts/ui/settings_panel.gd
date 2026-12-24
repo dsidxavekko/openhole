@@ -10,11 +10,6 @@ var in_menu := true
 var _body: VBoxContainer
 ## Menu only; sized by the menu to fit the screen (UiTheme.fit_scroll).
 var scroll: ScrollContainer
-## The slider moved and the save file does not have the value yet.
-var _volume_dirty := false
-## Last time the volume was written to the save file (see the slider below).
-var _volume_saved_at := 0
-var _volume_save_timer: Timer
 
 
 func _init(p_in_menu := true) -> void:
@@ -50,35 +45,8 @@ func _build() -> void:
 				GameState.set_language("uk" if dir > 0 else "en")
 				language_changed.emit()))
 
-	_volume_save_timer = Timer.new()
-	_volume_save_timer.wait_time = 0.5
-	_volume_save_timer.one_shot = true
-	_volume_save_timer.timeout.connect(_save_volume)
-	add_child(_volume_save_timer)
-
-	var vol := HSlider.new()
-	vol.min_value = 0.0
-	vol.max_value = 1.0
-	vol.step = 0.05
-	vol.value = GameState.volume
-	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vol.custom_minimum_size.y = 56
-	# Apply at once, but write at most twice a second. The trailing timer keeps
-	# the last step made by keyboard or gamepad, which emits no drag_ended signal.
-	vol.value_changed.connect(func(v: float):
-		GameState.volume = v
-		GameState.apply_volume()
-		_volume_dirty = true
-		if Time.get_ticks_msec() - _volume_saved_at > 500:
-			_volume_save_timer.stop()
-			_save_volume()
-		else:
-			_volume_save_timer.start())
-	vol.drag_ended.connect(func(_c: bool):
-		_volume_save_timer.stop()
-		_save_volume()
-		Sfx.play("ui"))
-	_row(tr("SOUND"), vol)
+	_row(tr("SOUND"), VolumeSlider.new("volume", "volume"))
+	_row(tr("MUSIC"), VolumeSlider.new("music_volume", "music"))
 
 	_toggle(tr("VIBRATION"), "vibration", "vibration")
 	_toggle(tr("CAMERA_SHAKE"), "shake", "shake")
@@ -129,18 +97,6 @@ func _build() -> void:
 		Sfx.play("ui"))
 	_row(tr("RANDOM_MAP"), random)
 	_row(tr("SEED"), seed_edit)
-
-
-## The panel can be freed before the trailing timer fires.
-func _exit_tree() -> void:
-	if _volume_dirty:
-		_save_volume()
-
-
-func _save_volume() -> void:
-	_volume_dirty = false
-	_volume_saved_at = Time.get_ticks_msec()
-	Save.set_setting("volume", GameState.volume)
 
 
 func _row(text: String, control: Control) -> void:
@@ -198,3 +154,52 @@ func _separator() -> Control:
 	c.color = Color(1, 1, 1, 0.1)
 	c.custom_minimum_size.y = 2
 	return c
+
+
+## A 0..1 slider over a GameState volume, applied at once and saved with a delay.
+class VolumeSlider extends HSlider:
+	var _var_name: String
+	var _save_key: String
+	## The slider moved and the save file does not have the value yet.
+	var _dirty := false
+	## Last time the value was written to the save file.
+	var _saved_at := 0
+	var _timer := Timer.new()
+
+	func _init(var_name: String, save_key: String) -> void:
+		_var_name = var_name
+		_save_key = save_key
+		max_value = 1.0
+		step = 0.05
+		value = GameState.get(var_name)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		custom_minimum_size.y = 56
+		_timer.wait_time = 0.5
+		_timer.one_shot = true
+		_timer.timeout.connect(_save)
+		add_child(_timer)
+		# Apply at once, but write at most twice a second. The trailing timer keeps
+		# the last step made by keyboard or gamepad, which emits no drag_ended signal.
+		value_changed.connect(func(v: float):
+			GameState.set(_var_name, v)
+			GameState.apply_volume()
+			_dirty = true
+			if Time.get_ticks_msec() - _saved_at > 500:
+				_timer.stop()
+				_save()
+			else:
+				_timer.start())
+		drag_ended.connect(func(_c: bool):
+			_timer.stop()
+			_save()
+			Sfx.play("ui"))
+
+	## The panel can be freed before the trailing timer fires.
+	func _exit_tree() -> void:
+		if _dirty:
+			_save()
+
+	func _save() -> void:
+		_dirty = false
+		_saved_at = Time.get_ticks_msec()
+		Save.set_setting(_save_key, GameState.get(_var_name))

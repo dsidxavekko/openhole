@@ -36,6 +36,7 @@ PU_SHIELD,Shield,Щит
 COMBO,Combo %d · ×%.2f,Комбо %d · ×%.2f
 SETTINGS,Settings,Налаштування
 SOUND,Sound,Звук
+MUSIC,Music,Музика
 VIBRATION,Vibration,Вібрація
 CAMERA_SHAKE,Camera shake,Трясіння камери
 SHOW_FPS,Show FPS,Показувати FPS

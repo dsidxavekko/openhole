@@ -1,14 +1,28 @@
 extends Node
 ## Sound effects synthesised in code at startup (no audio files, no licences).
-## Sfx.play("gulp", pitch) from anywhere.
+## Sfx.play("gulp", pitch) from anywhere. Sfx.music("match") starts a loop.
 
 const RATE := 22050
 const VOICES := 8
+const MUSIC_FADE := 0.8
+## Music level while the match is paused.
+const MUSIC_PAUSE_GAIN := 0.35
+## Time per frame for synthesis where there are no threads.
+const MUSIC_BUDGET_USEC := 3000
 
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last := {}
+## Loop name -> its own player and fade level (0..1).
+var _music_players := {}
+var _music_levels := {}
+var _track := ""
+var _rate := 1.0
+var _duck := 1.0
+var _job: MusicSynth
+var _job_task := -1
+var _clock := 0
 
 
 func _ready() -> void:
@@ -17,6 +31,13 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+	for track in MusicSynth.TRACKS:
+		var m := AudioStreamPlayer.new()
+		add_child(m)
+		_music_players[track] = m
+		_music_levels[track] = 0.0
+	# Nobody listens to a headless run.
+	set_process(DisplayServer.get_name() != "headless")
 	_streams["gulp"] = _sweep(0.14, 520.0, 160.0, 0.0, 0.55)
 	_streams["gulp_big"] = _sweep(0.42, 230.0, 55.0, 0.35, 0.8)
 	_streams["powerup"] = _sweep(0.3, 300.0, 1400.0, 0.0, 0.45, 18.0)
@@ -38,7 +59,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for p in _players:
+	if _job_task >= 0:
+		_job.cancelled = true
+		WorkerThreadPool.wait_for_task_completion(_job_task)
+		_job_task = -1
+	_job = null
+	for p in _players + _music_players.values():
 		p.stop()
 		p.stream = null
 
@@ -57,6 +83,73 @@ func play(sound: String, pitch := 1.0, volume_db := 0.0, min_gap_ms := 0) -> voi
 	p.pitch_scale = clampf(pitch, 0.25, 4.0)
 	p.volume_db = volume_db
 	p.play()
+
+
+## "menu", "match" or "" (silence), with a short crossfade. A loop that is not
+## synthesised yet fades in when it is ready.
+func music(track: String) -> void:
+	if track == _track:
+		return
+	_track = track
+	_rate = 1.0
+
+
+## Playback speed of the current loop.
+func music_rate(rate: float) -> void:
+	_rate = rate
+
+
+func _process(_delta: float) -> void:
+	# Real time, so fades ignore slow motion.
+	var now := Time.get_ticks_usec()
+	var dt := minf((now - _clock) / 1000000.0, 0.1)
+	_clock = now
+	_synthesise()
+	_mix(dt)
+
+
+## One loop at a time, the wanted one first. Waits while music is turned off.
+func _synthesise() -> void:
+	if _job == null:
+		if GameState.music_volume <= 0.0:
+			return
+		for track in [_track] + MusicSynth.TRACKS:
+			if _music_players.has(track) and _music_players[track].stream == null:
+				_job = MusicSynth.new(track)
+				break
+		if _job == null:
+			return
+		if OS.has_feature("threads"):
+			_job_task = WorkerThreadPool.add_task(_job.step, false, "music")
+	if _job_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_job_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_job_task)
+		_job_task = -1
+	elif not _job.step(MUSIC_BUDGET_USEC):
+		return
+	_music_players[_job.track].stream = _job.stream
+	_job = null
+
+
+func _mix(dt: float) -> void:
+	_duck = move_toward(_duck, MUSIC_PAUSE_GAIN if get_tree().paused else 1.0, dt * 3.0)
+	for track: String in _music_players:
+		var p: AudioStreamPlayer = _music_players[track]
+		if p.stream == null:
+			continue
+		var on: bool = track == _track and GameState.music_volume > 0.0
+		var level := move_toward(_music_levels[track], 1.0 if on else 0.0, dt / MUSIC_FADE)
+		_music_levels[track] = level
+		if level <= 0.0:
+			p.stop()
+			continue
+		# A loop on its way out keeps the speed it had.
+		if on:
+			p.pitch_scale = _rate
+		p.volume_db = linear_to_db(level * GameState.music_volume * _duck)
+		if not p.playing:
+			p.play()
 
 
 func _to_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
