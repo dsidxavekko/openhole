@@ -13,6 +13,12 @@ const VARIANTS := 2
 const SHRINK := 0.88
 ## Live (unfrozen, awake) chunks; past this the farthest settled ones freeze.
 const MAX_DEBRIS := 200
+## Over the limit only chunks slower than this (m/s) may be frozen.
+const SLOW_SPEED := 1.0
+## A chunk that moved this far has left whatever it was holding up.
+const MOVED := 0.6
+## How far past a chunk's own half width to look for chunks under it.
+const BELOW_REACH := 4.0
 const CAP_COLOR := Color("9a948c")
 const DUST_POOL := 6
 const DUST_GAP := 0.3
@@ -200,12 +206,10 @@ func _spawn(e: Edible, frozen: bool) -> Array[Edible]:
 	var body_xf := e.global_transform
 	var b := e.model_basis
 	var ac := e.model_center
-	var total := 0.0
+	var volumes := PackedFloat64Array()
 	for pc in pieces:
-		total += pc.vol
-	var left := e.points
-	var biggest: Edible = null
-	var biggest_vol := 0.0
+		volumes.append(pc.vol)
+	var shares := DebrisRules.split_points(e.points, volumes)
 	for pc in pieces:
 		var c_local: Vector3 = b * (pc.centre - ac)
 		var d := Edible.new()
@@ -231,16 +235,13 @@ func _spawn(e: Edible, frozen: bool) -> Array[Edible]:
 		d.add_child(col)
 		var size := box.size
 		d.size = size
+		d.box_center = box.get_center()
 		d.extent = maxf(size.x, size.z)
 		d.height = size.y
 		d.fit_size = HoleRules.fit_size(d.extent, size.y)
 		var vol: float = pc.vol * absf(b.determinant())
 		d.mass = clampf(vol * 25.0, 1.0, 4000.0)
-		d.points = maxi(1, int(e.points * pc.vol / total))
-		left -= d.points
-		if pc.vol > biggest_vol:
-			biggest_vol = pc.vol
-			biggest = d
+		d.points = shares[out.size()]
 		d.collision_layer = EDIBLE_LAYER
 		d.collision_mask = GROUND_LAYER | EDIBLE_LAYER
 		d.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
@@ -256,8 +257,6 @@ func _spawn(e: Edible, frozen: bool) -> Array[Edible]:
 	var chunk_weight := e.weight / float(maxi(out.size(), 1))
 	for d in out:
 		d.weight = chunk_weight
-	if biggest and left > 0:
-		biggest.points += left
 	fractured += 1
 	_remove(e)
 	return out
@@ -290,11 +289,12 @@ func collapse(e: Edible, h: Hole) -> void:
 		d.linear_velocity = vel + out.normalized() * randf_range(0.2, 1.0) + Vector3.DOWN * randf_range(0.0, 1.5)
 		d.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 1.2
 		_live[d] = true
+		# Falling ones too: the hole may move away and leave them on the ground,
+		# and their grid cell has to follow.
+		game.awake[d] = true
 		var dist := Vector2(d.position.x - h.position.x, d.position.z - h.position.z).length()
 		if dist < h.radius + d.extent * 0.3:
 			game._start_fall(d, h)
-		else:
-			game.awake[d] = true
 	debris_peak = maxi(debris_peak, _live.size())
 	_feedback(origin, big, pts, h, 1.0)
 
@@ -397,6 +397,7 @@ func release(d: Edible) -> void:
 		if not is_instance_valid(item):
 			continue
 		var c: Edible = item
+		c.held_by.erase(d)
 		# `release()` is called again from here for cascades, so a neighbour that
 		# was already released must not be counted down twice or dropped twice.
 		if c.supporters <= 0:
@@ -441,8 +442,7 @@ func tick() -> void:
 		var d: Edible = item
 		if d.falling_into == null and d.sleeping:
 			_settle(d)
-		elif d.falling_into == null and not d.supports.is_empty() \
-				and d.position.distance_to(d.get_meta("home", d.position)) > 0.6:
+		elif d.falling_into == null and not d.supports.is_empty() and _moved(d):
 			release(d)
 	debris_peak = maxi(debris_peak, _live.size())
 	if _live.size() <= MAX_DEBRIS:
@@ -451,15 +451,21 @@ func tick() -> void:
 	var list := _live.keys().filter(func(d: Edible) -> bool: return d.falling_into == null)
 	list.sort_custom(func(a: Edible, b: Edible) -> bool:
 		return a.position.distance_squared_to(focus) > b.position.distance_squared_to(focus))
-	for i in mini(_live.size() - MAX_DEBRIS, list.size()):
-		_settle(list[i])
+	for d: Edible in list:
+		if _live.size() <= MAX_DEBRIS:
+			break
+		# A chunk still flying would hang in mid-air: leave it for a later tick.
+		if d.linear_velocity.length_squared() < SLOW_SPEED * SLOW_SPEED \
+				and (DebrisRules.on_ground(d) or not _chunks_below(d).is_empty()):
+			_settle(d)
 
 
 func _settle(d: Edible) -> void:
 	_live.erase(d)
-	if d.position.distance_to(d.get_meta("home", d.position)) > 0.6:
+	if _moved(d):
 		release(d)
 	d.set_meta("home", d.position)
+	_relink(d)
 	# Drop the speed before freezing, like Game._rebin does for the city: a chunk
 	# frozen mid-throw would otherwise shoot off with that speed when woken again.
 	d.linear_velocity = Vector3.ZERO
@@ -467,6 +473,39 @@ func _settle(d: Edible) -> void:
 	d.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	d.freeze = true
 	game.awake.erase(d)
+
+
+func _moved(d: Edible) -> bool:
+	return d.position.distance_to(d.get_meta("home", d.position)) > MOVED
+
+
+## A chunk that comes to rest may lie somewhere else than where it was linked:
+## drop the old links and hang it on whatever is under it now. With nothing
+## under it, it counts as grounded, like in DebrisRules.link_supports().
+func _relink(d: Edible) -> void:
+	DebrisRules.unlink_holders(d)
+	if not DebrisRules.on_ground(d):
+		for c in _chunks_below(d):
+			# Still live: from here on only a new move of it drops `d`, or `d`
+			# would be woken again for a move made before it landed.
+			if _live.has(c):
+				if _moved(c):
+					release(c)
+				c.set_meta("home", c.position)
+			DebrisRules.link(c, d)
+	d.grounded = d.supporters == 0
+
+
+## Chunks `d` rests on right now, found through the game's spatial grid.
+func _chunks_below(d: Edible) -> Array[Edible]:
+	var out: Array[Edible] = []
+	for bucket in game._cells_around(d.position, d.extent * 0.5 + BELOW_REACH):
+		for c: Edible in bucket:
+			if c != d and c.kind == "debris" and c.falling_into == null \
+					and not c.is_queued_for_deletion() and not d.supports.has(c) \
+					and DebrisRules.rests_on(d, c):
+				out.append(c)
+	return out
 
 
 # --- Effects ---------------------------------------------------------------

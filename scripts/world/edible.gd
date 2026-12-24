@@ -7,6 +7,8 @@ var extent := 1.0
 var height := 1.0
 ## Collider box size (real, scaled model size).
 var size := Vector3.ONE
+## Chunks only: centre of that box relative to the body origin.
+var box_center := Vector3.ZERO
 var fit_size := 1.0
 ## Driving car: kinematic, moved by the game every physics tick.
 var moving := false
@@ -28,9 +30,11 @@ var model_center := Vector3.ZERO
 var model_tint := Color.WHITE
 ## Chunks only: points of the whole thing they came from, fraction of the
 ## original city item (`weight`), the other chunks this one holds up, and how
-## many chunks still hold this one up.
+## many chunks still hold this one up (`held_by` lists them; either array may
+## hold freed chunks).
 var whole_points := 0
 var weight := 1.0
 var supports: Array[Edible] = []
 var supporters := 0
+var held_by: Array[Edible] = []
 var grounded := true
