@@ -22,12 +22,14 @@ static func setup_actions() -> void:
 
 static func _button(index: JoyButton) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
+	e.device = -1  # any pad, not only the first one
 	e.button_index = index
 	return e
 
 
 static func _axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 	var e := InputEventJoypadMotion.new()
+	e.device = -1
 	e.axis = axis
 	e.axis_value = value
 	return e
