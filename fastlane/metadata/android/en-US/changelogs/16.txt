@@ -1,0 +1,1 @@
+Buildings no longer hide your hole. Results and menus fit every screen. Easy and Normal bots start slower, and a shifted player can catch the biggest holes. Fixed: missed SHIFT taps, Daily runs past midnight, floating debris, power-up missions, and second gamepads.

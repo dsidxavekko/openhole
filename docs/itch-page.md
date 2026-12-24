@@ -60,6 +60,10 @@ bigger hole appears close by and time slows down until you press the button.
 
 ## What's new since launch
 
+- **v0.8.1** — fixes from your feedback: buildings that hide your hole turn
+  see-through, the results screen fits in fullscreen, the first Shift hint is
+  readable on white sidewalks, Easy and Normal bots start slower, and a shifted
+  hole can catch the biggest ones.
 - **v0.8.0** — every Daily now has a twist (Sprint, No power-ups, Power rain or
   Head start) and three missions. New instant power-ups: Time (+10 s) and
   Freeze (bots stop for 3 s). A Winter map, a copyable result code,

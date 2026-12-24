@@ -71,6 +71,13 @@ awards bronze, silver and gold.
 Buildings, buses, rocks and big trees break into chunks and collapse into the hole.
 A hole too small for a skyscraper can still bite chunks off it.
 
+## What's new in 0.8.1
+- Buildings that hide your hole or surround the camera turn see-through.
+- Results and menu sheets fit every screen, fullscreen included, and work with a gamepad.
+- Easy and Normal bots grow slower early on; a shifted player outruns even the biggest hole.
+- Fixes: missed SHIFT taps, a Daily that runs past midnight, floating debris, Time and Freeze
+  in the power-up mission, Battle bots leaving the zone for food, and any gamepad can shift.
+
 ## What's new in 0.8
 - Daily twists (Sprint, No power-ups, Power rain, Head start) and three daily missions.
 - A copyable result code on the results screen.
