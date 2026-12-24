@@ -10,6 +10,10 @@ extends RefCounted
 const RATE := 22050
 ## Loudest sample of a loop; the rest is headroom for the effects.
 const PEAK := 0.5
+## Samples after the loop end, copied from the loop start. The engine reads the
+## one at `loop_end` before it jumps back; without them that read is out of
+## bounds, and Android kills the game there.
+const GUARD := 16
 ## Seconds before the end of a match over which the music speeds up.
 const TEMPO_WINDOW := 20.0
 const TEMPO_MAX := 1.12
@@ -205,7 +209,7 @@ func _measure_chunk() -> void:
 	_pos += CHUNK * 4
 	if _pos >= samples.size():
 		_pos = 0
-		_data.resize(samples.size() * 2)
+		_data.resize((samples.size() + GUARD) * 2)
 		_stage = 2
 
 
@@ -217,6 +221,8 @@ func _encode_chunk() -> void:
 	_pos += CHUNK * 4
 	if _pos < samples.size():
 		return
+	for i in GUARD:
+		_data.encode_s16((samples.size() + i) * 2, _data.decode_s16(i * 2))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = RATE

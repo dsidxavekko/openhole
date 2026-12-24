@@ -758,8 +758,12 @@ func _init() -> void:
 			jump = maxf(jump, absf(wave[i] - wave[i - 1 if i else 0]))
 		var seam := absf(wave[0] - wave[wave.size() - 1])
 		_check(seconds >= 12.0 and seconds <= 20.01, "%s loop is 12-20 s (%.1f)" % [track, seconds])
-		_check(job.stream.data.size() == wave.size() * 2 and job.stream.loop_end == wave.size()
+		_check(job.stream.loop_end == wave.size()
 			and job.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, track + " stream loops as a whole")
+		# The engine reads the sample at loop_end: past the data, Android crashes.
+		var tail: PackedByteArray = job.stream.data
+		_check(tail.size() > job.stream.loop_end * 2
+			and tail.decode_s16(job.stream.loop_end * 2) == tail.decode_s16(0), track + " has samples past the loop end")
 		_check(seam < 0.05 and seam <= jump, "%s loop point has no click (%.3f)" % [track, seam])
 		_check(is_equal_approx(snappedf(peak, 0.001), MusicSynth.PEAK), "%s leaves headroom (%.3f)" % [track, peak])
 		_check(sqrt(power / wave.size()) > 0.05, track + " is not silent")
