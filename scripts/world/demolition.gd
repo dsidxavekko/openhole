@@ -39,6 +39,8 @@ var _mutex := Mutex.new()
 var _mats := {}         # source material id -> double-sided copy
 var _cap_mat: StandardMaterial3D
 var _live := {}         # unfrozen chunk -> true
+## Settled chunk -> the car, roof or other whole thing it lies on.
+var _perched := {}
 var _dust: Array[CPUParticles3D] = []
 var _dust_next := 0
 var _last_dust := {}    # source id -> time of the last cascade puff
@@ -422,6 +424,7 @@ func release(d: Edible) -> void:
 
 func forget(d: Edible) -> void:
 	_live.erase(d)
+	_perched.erase(d)
 
 
 ## A chunk was woken outside the paths below (the hole nudged it, see Game._wake):
@@ -435,6 +438,7 @@ func track(d: Edible) -> void:
 ## Every half second: chunks that settled on the ground freeze like the rest
 ## of the city; over the limit, the farthest awake ones freeze too.
 func tick() -> void:
+	_drop_unperched()
 	for item in _live.keys():
 		if not is_instance_valid(item):
 			_live.erase(item)
@@ -494,6 +498,41 @@ func _relink(d: Edible) -> void:
 				c.set_meta("home", c.position)
 			DebrisRules.link(c, d)
 	d.grounded = d.supporters == 0
+	_perched.erase(d)
+	if d.grounded and not DebrisRules.on_ground(d):
+		var base := _thing_below(d)
+		if base:
+			_perched[d] = base
+
+
+## Chunks lying on a car or a roof come down once it is eaten, broken or gone.
+func _drop_unperched() -> void:
+	for item in _perched.keys():
+		if not is_instance_valid(item):
+			_perched.erase(item)
+			continue
+		var d: Edible = item
+		if not d.freeze or d.falling_into != null:
+			_perched.erase(d)
+			continue
+		var base: Variant = _perched[d]
+		if is_instance_valid(base) and not base.is_queued_for_deletion() \
+				and base.falling_into == null and DebrisRules.rests_on(d, base):
+			continue
+		_perched.erase(d)
+		release(d)
+		game._wake(d)
+		_live[d] = true
+
+
+## The whole (not debris) thing `d` rests on, or null.
+func _thing_below(d: Edible) -> Edible:
+	for bucket in game._cells_around(d.position, d.extent * 0.5 + BELOW_REACH):
+		for c: Edible in bucket:
+			if c.kind != "debris" and c.falling_into == null \
+					and not c.is_queued_for_deletion() and DebrisRules.rests_on(d, c):
+				return c
+	return null
 
 
 ## Chunks `d` rests on right now, found through the game's spatial grid.
