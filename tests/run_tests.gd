@@ -831,8 +831,8 @@ func _init() -> void:
 	var crossed := WeeklyChallenge.after_match(20261221, 1, false, 20261227, 20261228, {goal.stat: 1})
 	_check(crossed.week == 20261221 and crossed.progress == 2, "a match across midnight counts for its starting week")
 	var next_goal := WeeklyChallenge.for_week(20261228)
-	var rolled := WeeklyChallenge.after_match(20261221, need, true, 20261228, 20261228, {next_goal.stat: 1})
-	_check(rolled.week == 20261228 and rolled.progress == 1 and not rolled.paid, "a new week starts from zero")
+	var week_rolled := WeeklyChallenge.after_match(20261221, need, true, 20261228, 20261228, {next_goal.stat: 1})
+	_check(week_rolled.week == 20261228 and week_rolled.progress == 1 and not week_rolled.paid, "a new week starts from zero")
 	_check(WeeklyChallenge.progress_in(20261221, need, 20261228) == 0, "old progress is not shown in a new week")
 	var weekly_skins := 0
 	for i in Skins.count():

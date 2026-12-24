@@ -5,7 +5,7 @@ extends RefCounted
 ## Pure rules: Game feeds in the match stats, Save keeps the progress.
 
 ## Set once Game puts "leaders" (crowned leaders eaten) into the match stats.
-const LEADERS_ENABLED := false
+const LEADERS_ENABLED := true
 
 ## stat: key in the match-stats dictionary; text: i18n key (with one %d);
 ## targets: one of them is picked by the week. About 8-15 casual matches each.
