@@ -77,6 +77,12 @@ awards bronze, silver and gold.
 Buildings, buses, rocks and big trees break into chunks and collapse into the hole.
 A hole too small for a skyscraper can still bite chunks off it.
 
+## What's new in 0.9
+- Railway map: a train crosses the city, and every wagon can be eaten.
+- The leader wears a crown; eating it while you are behind pays a bounty.
+- A weekly challenge with two reward skins.
+- Synthesised music in the menu and in matches, with its own volume slider.
+
 ## What's new in 0.8.1
 - Buildings that hide your hole or surround the camera turn see-through.
 - Results and menu sheets fit every screen, fullscreen included, and work with a gamepad.
