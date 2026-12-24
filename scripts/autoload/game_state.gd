@@ -29,6 +29,9 @@ var random_seed := true
 var map_seed := 1
 ## Daily challenge: Solo on a map that is the same for everyone on that date.
 var daily := false
+## Day key the running match started on, 0 outside a match. Everything about a
+## match uses this day, even when it finishes after midnight.
+var match_day := 0
 ## Set by "-- --autoplay": the player hole is driven by a bot (smoke tests).
 var autoplay := false
 
@@ -154,17 +157,27 @@ func daily_shifts_key() -> String:
 	return "daily_shifts_%d" % daily_seed()
 
 
+## Today's day key by the system clock.
+func today() -> int:
+	return DailyDate.key(Time.get_date_dict_from_system())
+
+
+func begin_match_day() -> void:
+	match_day = today()
+
+
+func end_match_day() -> void:
+	match_day = 0
+
+
+## The day of the running match; today outside one.
 func daily_seed() -> int:
-	var d := Time.get_date_dict_from_system()
-	return d.year * 10000 + d.month * 100 + d.day
+	return match_day if match_day > 0 else today()
 
 
-## Day key `days` before today (1 = yesterday). Noon avoids DST edges.
+## Day key `days` before daily_seed() (1 = yesterday).
 func daily_seed_offset(days: int) -> int:
-	var d := Time.get_date_dict_from_system()
-	var noon := {"year": d.year, "month": d.month, "day": d.day, "hour": 12}
-	var p := Time.get_date_dict_from_unix_time(Time.get_unix_time_from_datetime_dict(noon) - days * 86400)
-	return p.year * 10000 + p.month * 100 + p.day
+	return DailyDate.days_before(daily_seed(), days)
 
 
 ## Days in a row with a finished Daily; 0 once the streak is broken.
@@ -215,6 +228,10 @@ func bot_chase_start() -> float:
 	return BOT_CHASE_START[difficulty]
 
 
+func bot_start_gain() -> float:
+	return BOT_START_GAIN[difficulty]
+
+
 func bot_shift_gap() -> float:
 	return BOT_SHIFT_GAP[difficulty]
 
@@ -227,7 +244,3 @@ func _input(event: InputEvent) -> void:
 		UiTheme.set_nav_visible(true)
 	elif event is InputEventMouseButton or event is InputEventScreenTouch:
 		UiTheme.set_nav_visible(false)
-func bot_start_gain() -> float:
-	return BOT_START_GAIN[difficulty]
-
-

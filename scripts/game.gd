@@ -11,6 +11,8 @@ const EDIBLE_LAYER := 2
 const CELL := 8.0
 const MAX_HOLES := 16
 const RESPAWN_TIME := 3.0
+## Ticks a hole waits for a model to be cut before the thing falls in whole.
+const BREAK_WAIT_TICKS := 180
 const ZONE_OUT_LIMIT := 4.0
 const CAM_PITCH := 65.0
 const POWERUP_COUNT := 6
@@ -64,12 +66,12 @@ var attract := false
 var _attract_time := 0.0
 var _orbit := 0.0
 var _shake := 0.0         # camera trauma 0..1
-var _popups: Array[Label3D] = []
-var _popup_next := 0
 ## See-through things in front of the camera: Edible -> [[mesh, its override], ...].
 var _ghosts := {}
 var _ghost_timer := 0.0
 var _ghost_mat: StandardMaterial3D
+var _popups: Array[Label3D] = []
+var _popup_next := 0
 var _bursts: Array[CPUParticles3D] = []
 var _burst_next := 0
 var _last_tick := -1
@@ -102,6 +104,9 @@ var _low_fps_monitor := GraphicsQuality.LowFpsMonitor.new()
 
 func _ready() -> void:
 	mode = GameState.Mode.SOLO if attract else GameState.mode
+	# Every route into a match (and Play again) passes here.
+	if not attract:
+		GameState.begin_match_day()
 	_ground_pos.resize(MAX_HOLES)
 	_ground_cols.resize(MAX_HOLES)
 	time_left = GameState.match_time()
@@ -205,7 +210,9 @@ func _notification(what: int) -> void:
 			if hud.has_results():
 				_go_menu()
 			elif hud.is_paused():
-				resume()
+				# Back leaves the settings sub-page first.
+				if not hud.back():
+					resume()
 			else:
 				pause()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -227,6 +234,8 @@ func resume() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	if not attract:
+		GameState.end_match_day()
 
 
 func _go_menu() -> void:
@@ -400,6 +409,7 @@ func _spawn_holes() -> void:
 				GameState.difficulty != GameState.Difficulty.EASY,
 				GameState.bot_shift_gap(),
 				styles[(i - 1) % styles.size()])
+			(h.controller as BotAI).start_gain = GameState.bot_start_gain()
 		holes.append(h)
 
 
@@ -409,7 +419,6 @@ static func _color_distance(a: Color, b: Color) -> float:
 
 func _spawn_point(i: int, count: int) -> Vector3:
 	if count == 1:
-			(h.controller as BotAI).start_gain = GameState.bot_start_gain()
 		return Vector3(0, 0, CityGen.ROAD / 2.0 - half_extent + CityGen.PITCH * mini(2, _blocks() - 1))
 	# Spread around a circle, snapped to the nearest road centre line.
 	var a := TAU * i / count + randf() * 0.3
@@ -561,6 +570,7 @@ func _process(delta: float) -> void:
 	else:
 		camera.position = camera.position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
 	sun.directional_shadow_max_distance = d * 1.6
+	_ghost_step(delta, focus)
 	_shake = maxf(_shake - delta * 1.6, 0.0)
 	if _debris_gain_timer > 0.0:
 		_debris_gain_timer -= delta
@@ -571,7 +581,6 @@ func _process(delta: float) -> void:
 	camera.h_offset = randf_range(-amp, amp)
 	camera.v_offset = randf_range(-amp, amp)
 	if running:
-	_ghost_step(delta, focus)
 		_update_pointers()
 		hud.set_shift(player.shift_ready(), player.shift_cooldown, player.is_shifted(),
 			player.effects.get(Powerup.Kind.SHIFT, 0.0))
@@ -582,16 +591,6 @@ func _process(delta: float) -> void:
 		_update_hud()
 
 
-func _add_shake(amount: float) -> void:
-	_shake = minf(_shake + amount, 1.0)
-
-
-func _performance_hint(delta: float) -> void:
-	if GameState.autoplay or GameState.graphics == GraphicsQuality.Level.LOW \
-			or Engine.time_scale != 1.0 or Save.get_setting("low_fps_hint_seen", false):
-		return
-	if _low_fps_monitor.add_frame(delta):
-		Save.set_setting("low_fps_hint_seen", true)
 ## Ten times a second: tall things that hide the player's hole, or that the
 ## camera is inside of, turn see-through until they are out of the way.
 func _ghost_step(delta: float, focus: Vector3) -> void:
@@ -636,6 +635,16 @@ func _ghost_material() -> StandardMaterial3D:
 	return _ghost_mat
 
 
+func _add_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, 1.0)
+
+
+func _performance_hint(delta: float) -> void:
+	if GameState.autoplay or GameState.graphics == GraphicsQuality.Level.LOW \
+			or Engine.time_scale != 1.0 or Save.get_setting("low_fps_hint_seen", false):
+		return
+	if _low_fps_monitor.add_frame(delta):
+		Save.set_setting("low_fps_hint_seen", true)
 		hud.notice(tr("LOW_FPS_HINT"), 6.0)
 
 
@@ -731,11 +740,18 @@ func _swallow_step() -> void:
 				if d < r + e.extent * 0.3:
 					# Overlaps the hole: from now on it ignores the ground
 					# and tips over into the hole (big things fall apart first).
-					if e.breakable:
+					if not e.breakable:
+						_start_fall(e, h)
+					elif demolition.chunks_ready(e):
 						e.falling_into = h
 						_breaking.append([e, h, true])
 					else:
-						_start_fall(e, h)
+						# Still being cut on a worker: ask again next tick. If
+						# the chunks never come, it falls in whole.
+						var waited: int = e.get_meta("break_wait", 0) + 1
+						e.set_meta("break_wait", waited)
+						if waited > BREAK_WAIT_TICKS:
+							_start_fall(e, h)
 				elif e.magnetic:
 					var pull := Vector3(-dx, 0, -dz) / maxf(d, 0.01)
 					var k := 4.0 if touching else ms * (1.0 - d / mr)
@@ -924,6 +940,7 @@ func _powerup_step(delta: float) -> void:
 				continue
 			if Vector2(h.position.x - p.position.x, h.position.z - p.position.z).length() < h.radius + 1.0:
 				if Powerup.is_instant(p.kind):
+					h.powerups_taken += 1
 					_apply_instant(p.kind)
 				else:
 					h.give_effect(p.kind, Powerup.DURATIONS[p.kind])
@@ -1028,6 +1045,8 @@ func _eat(e: Edible, h: Hole) -> void:
 		if not shifted:
 			# Chunks of one building do not build up a streak on their own.
 			gained = h.streak_points(e.points) if debris else h.combo_points(e.points)
+			if h.controller is BotAI:
+				gained = (h.controller as BotAI).scale_gain(gained)
 		h.add_points(gained)
 		if h == player:
 			eaten_count += 1
@@ -1045,8 +1064,6 @@ func _me(h: Hole) -> bool:
 
 ## Sound, vibration, shake and the floating "+N" for something the player ate.
 func _eat_feedback(e: Edible, h: Hole, gained: int) -> void:
-			if h.controller is BotAI:
-				gained = (h.controller as BotAI).scale_gain(gained)
 	if e.kind == "debris":
 		Sfx.play("gulp", randf_range(0.7, 0.9), -6.0, 70)
 		_debris_gain += gained
@@ -1224,24 +1241,28 @@ func _tutorial_step(delta: float) -> void:
 			return
 		_tut_target = _tutorial_target()
 		if _tut_target == null:
-			_tut = 4
+			_end_tutorial()
 			return
 		_tut = 2
 		hud.notice(tr("TUT_BIG"), 3.0)
 		hud.show_shift_hint(tr("TUT_DIVE"))
 		Engine.time_scale = TUT_SLOWMO
-		# Real-time timer: gives up if the player ignores the button.
-		get_tree().create_timer(TUT_SLOWMO_TIME, true, false, true).timeout.connect(func():
+		# Real-time timer that stops with the pause menu: gives up if the player
+		# ignores the button.
+		get_tree().create_timer(TUT_SLOWMO_TIME, false, false, true).timeout.connect(func():
 			if _tut == 2:
-				_tut = 4
-				Engine.time_scale = 1.0)
-	elif _tut == 3:
-		if not is_instance_valid(_tut_target) or not _tut_target.alive:
-			return
-		if not player.is_shifted():
-			_tut = 4
-	if _tut == 4 and _hint_shown:
-		hud.hide_shift_hint()
+				_end_tutorial())
+	elif not is_instance_valid(_tut_target) or not _tut_target.alive or not player.alive \
+			or (_tut == 3 and not player.is_shifted()):
+		_end_tutorial()
+
+
+## Every way the lesson ends: gives back the clock and takes the hint down.
+func _end_tutorial() -> void:
+	if _tut == 2:
+		Engine.time_scale = 1.0
+	_tut = 4
+	hud.hide_shift_hint()
 
 
 ## A bot made bigger than the player and parked a short way off, held still.
@@ -1281,6 +1302,9 @@ const SHIFT_KILL_SLOWMO_TIME := 0.4
 func _player_shift() -> void:
 	if not running or attract or get_tree().paused or not player.start_shift():
 		return
+	# Shift found before the lesson began: no lesson (unless `--tutorial` forces it).
+	if _tut == 1 and not OS.get_cmdline_user_args().has("--tutorial"):
+		_end_tutorial()
 	if _tut == 2:
 		_tut = 3
 		Engine.time_scale = 1.0
@@ -1424,7 +1448,7 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 	if shifted:
 		_shift_blast(b)
 		if a == player and b == _tut_target and _tut == 3:
-			_tut = 4
+			_end_tutorial()
 			hud.notice(tr("TUT_DONE"), 3.0)
 	hud.feed(tr("FEED_SHIFT" if shifted else "FEED_EAT") % [a.hole_name, b.hole_name], a.color)
 	if shifted and a == player and mode == GameState.Mode.CLASSIC and b.controller is BotAI:
@@ -1569,12 +1593,13 @@ func find_food(me: Hole, reach: float, prefer_breakables := false) -> Variant:
 			if ps > best_score:
 				best_score = ps
 				best = Vector3(p.position.x, 0, p.position.z)
+	var zoned := mode == GameState.Mode.BATTLE
 	for bucket in _cells_around(me.position, reach):
 		for e: Edible in bucket:
 			if e.falling_into != null:
 				continue
 			var d := e.position.distance_to(me.position)
-			if d > reach:
+			if d > reach or (zoned and not _food_in_play(e.position)):
 				continue
 			var score := 0.0
 			if HoleRules.fits(e.fit_size, me.radius):
@@ -1731,14 +1756,12 @@ func _finish() -> void:
 				if GameState.daily:
 					if DailyMods.counts_for_solo(GameState.daily_mod()):
 						Save.submit_record("solo", pct)
-					var today := GameState.daily_seed()
-					var last := int(Save.get_setting("daily_last", 0))
-					if last != today:
-						var streak := int(Save.get_setting("daily_streak", 1))
-						streak = streak + 1 if last == GameState.daily_seed_offset(1) else 1
-						Save.set_setting("daily_streak", streak)
-						Save.set_setting("daily_last", today)
-						Save.submit_record("best_daily_streak", streak)
+					var next := DailyDate.streak_after(int(Save.get_setting("daily_last", 0)),
+						int(Save.get_setting("daily_streak", 1)), GameState.daily_seed(), GameState.today())
+					if not next.is_empty():
+						Save.set_setting("daily_streak", next.streak)
+						Save.set_setting("daily_last", next.last)
+						Save.submit_record("best_daily_streak", next.streak)
 					if player.shifts_used > 0:
 						Save.add_counter(GameState.daily_shifts_key(), player.shifts_used)
 		GameState.Mode.CLASSIC:
@@ -1781,6 +1804,9 @@ func _finish() -> void:
 			"shift_kills": player.holes_eaten_shifted, "powerups": player.powerups_taken,
 			"points": player.points, "shifts": player.shifts_used}
 		var done_now := done_before | DailyMissions.met_mask(missions, match_stats)
+		# A newer day's mask is already stored: this late result leaves it alone.
+		if DailyDate.is_superseded(int(Save.get_setting("missions_day", 0)), GameState.daily_seed(), GameState.today()):
+			done_now = done_before
 		var fresh := DailyMissions.newly_done(done_before, done_now)
 		if fresh != 0:
 			Save.set_setting("missions_day", GameState.daily_seed())
