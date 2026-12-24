@@ -48,15 +48,21 @@ count towards the Phase skin.
   with a twist of the day (Sprint, No power-ups, Power rain or Head start);
   the menu card also counts the Shifts you used on it today. Three daily missions
   (listed in the stats screen) are judged on any match you play that day.
+- **Weekly challenge** — one goal a week, the same for everyone; progress adds up over
+  all your matches, and finished weeks unlock two extra skins.
+
+In Classic and Battle the biggest hole wears a crown. Eat it while you are behind and you
+get a bounty that grows with the gap (Shift is the way to do it).
 
 Power-ups: magnet, speed, giant (+2 levels for a while), shield (cannot be eaten),
 and two instant ones that only the player can take: time (+10 s, not in Battle)
 and freeze (stops every bot for 3 s, not in Solo). Timed ones pause while you are shifted.
 Eating things quickly in a row builds a combo (up to +50 % points).
-Skins for your hole unlock with records. Settings: sound, vibration, camera shake,
+Skins for your hole unlock with records. Settings: sound, music, vibration, camera shake,
 FPS counter, graphics quality, left-handed layout, screen flashes, joystick size and
 sensitivity, bot skill and count, map theme (day city, warm suburb, night, sandy
-Mexico City or winter) and seed. The results screen copies a short result code
+Mexico City, winter or the railway) and seed. On the railway map a train runs through the
+city: eat a wagon and everything behind it brakes and stays on the track. The results screen copies a short result code
 (`OH1-C-<seed>-<points>`) to share with friends.
 The Low preset is for weaker phones: 30 FPS, no dynamic shadows, simpler ground
 and half as many particles, while physics and game rules stay unchanged. After
