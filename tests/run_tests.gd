@@ -196,6 +196,9 @@ func _init() -> void:
 	_check(HoleRules.shifted_radius(base) < base, "shift makes a new hole smaller")
 	_check(HoleRules.shifted_radius(top) >= base and HoleRules.shifted_radius(top) < top, "a max hole shrinks but stays above base size")
 	_check(HoleRules.shifted_speed(10.0) > 10.0, "shift is faster")
+	_check(HoleRules.shifted_speed(HoleRules.speed_for_radius(HoleRules.BASE_RADIUS), true) \
+		> HoleRules.speed_for_radius(100.0) * 1.1, "the smallest shifted player outruns a giant")
+	_check(HoleRules.shifted_speed(7.0) < 9.0, "bots get no speed floor on shift")
 	_check(HoleRules.can_shift_eat(1.0, 10.0, 2.0), "shifted hole eats a much bigger one it dives into")
 	_check(HoleRules.can_shift_eat(1.0, top, top * 0.3), "no size limit for a shifted hole")
 	_check(not HoleRules.can_shift_eat(1.0, 10.0, 6.0), "a shifted hole must dive into the inner half")
@@ -267,10 +270,10 @@ func _init() -> void:
 	_check(_hash(a) == 3394065743, "city seed 42 layout is pinned")
 	_check(_hash(s) == 2573031902, "suburb seed 42 layout is pinned")
 	var mex := CityGen.generate(42, 5, 3)
+	_check(_hash(mex) == 3598521703, "mexico seed 42 layout is pinned")
 	_check(_hash(mex) != _hash(a) and _hash(mex) != _hash(s), "mexico theme differs from city and suburb")
 	var mex_houses := 0
 	var mex_builds := 0
-	_check(_hash(mex) == 3598521703, "mexico seed 42 layout is pinned")
 	var mex_tallest := 0.0
 	for sp in mex:
 		if sp.k == "house":

@@ -145,7 +145,7 @@ func _wanted_radius() -> float:
 func speed() -> float:
 	if is_shifted():
 		# Based on the normal size, so shrinking does not slow the hole down.
-		return HoleRules.shifted_speed(HoleRules.speed_for_radius(_base_radius()))
+		return HoleRules.shifted_speed(HoleRules.speed_for_radius(_base_radius()), is_player)
 	var s := HoleRules.speed_for_radius(radius)
 	return s * Powerup.SPEED_FACTOR if has_effect(Powerup.Kind.SPEED) else s
 

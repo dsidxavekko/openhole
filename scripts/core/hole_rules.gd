@@ -81,6 +81,9 @@ static func combo_multiplier(combo: int) -> float:
 
 const SHIFT_RADIUS_FACTOR := 0.45
 const SHIFT_SPEED_FACTOR := 1.25
+## The player is never slower than this while shifted. The fastest hole does 10.6,
+## so a small player can still run down a giant that flees.
+const SHIFT_PLAYER_MIN_SPEED := 12.0
 ## Seconds after a shift ends before the next one is ready.
 const SHIFT_COOLDOWN := 8.0
 ## Seconds after a shift kill the next one still counts as a swap chain:
@@ -98,8 +101,9 @@ static func shifted_radius(radius: float) -> float:
 	return maxf(radius * SHIFT_RADIUS_FACTOR, BASE_RADIUS * 0.75)
 
 
-static func shifted_speed(speed: float) -> float:
-	return speed * SHIFT_SPEED_FACTOR
+static func shifted_speed(speed: float, is_player := false) -> float:
+	var s := speed * SHIFT_SPEED_FACTOR
+	return maxf(s, SHIFT_PLAYER_MIN_SPEED) if is_player else s
 
 
 ## How deep a shifted hole must dive into another one, as a share of its radius.
