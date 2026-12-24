@@ -575,5 +575,115 @@ func _init() -> void:
 	for kind in DailyMissions.KINDS:
 		_check(kind.has("stat") and kind.has("text") and int(kind.base) > 0 and int(kind.step) > 0, "mission kind %s is complete" % kind.stat)
 
+	print("Sheet scroll height")
+	_check(UiTheme.scroll_height(200.0, 1264.0, 300.0) == 200.0, "short content stays compact")
+	_check(UiTheme.scroll_height(2000.0, 1264.0, 300.0) == 964.0, "long content is capped to the screen")
+	_check(UiTheme.scroll_height(2000.0, 200.0, 300.0) == 0.0, "scroll height never goes negative")
+
+	print("DailyDate")
+	_check(DailyDate.key({"year": 2026, "month": 11, "day": 7}) == 20261107, "day key from a date")
+	_check(DailyDate.days_before(20261127, 1) == 20261126, "yesterday")
+	_check(DailyDate.days_before(20270101, 1) == 20261231, "yesterday across a year")
+	_check(DailyDate.days_before(20280301, 1) == 20280229, "yesterday across a leap day")
+	_check(DailyDate.is_superseded(20261128, 20261127, 20261128), "a newer stored day wins over a late result")
+	_check(not DailyDate.is_superseded(20261127, 20261127, 20261128), "the same day is not superseded")
+	_check(not DailyDate.is_superseded(20270101, 20261127, 20261127), "a day from a wrong clock is ignored")
+	_check(DailyDate.streak_after(20261126, 3, 20261127, 20261127) == {"last": 20261127, "streak": 4}, "streak grows day after day")
+	_check(DailyDate.streak_after(20261124, 3, 20261127, 20261127) == {"last": 20261127, "streak": 1}, "a missed day restarts the streak")
+	_check(DailyDate.streak_after(20261126, 3, 20261127, 20261128) == {"last": 20261127, "streak": 4}, "finishing after midnight counts for the start day")
+	_check(DailyDate.streak_after(20261127, 4, 20261127, 20261127).is_empty(), "one streak step per day")
+	_check(DailyDate.streak_after(20261128, 1, 20261127, 20261128).is_empty(), "a late result keeps the newer streak")
+
+	print("Gamepad devices")
+	Gamepad.setup_actions()
+	var pad_x := InputEventJoypadButton.new()
+	pad_x.device = 1
+	pad_x.button_index = JOY_BUTTON_X
+	pad_x.pressed = true
+	_check(InputMap.event_is_action(pad_x, "shift_button"), "a second pad can shift")
+	var pad_start := InputEventJoypadButton.new()
+	pad_start.device = 1
+	pad_start.button_index = JOY_BUTTON_START
+	pad_start.pressed = true
+	_check(InputMap.event_is_action(pad_start, "pause_button"), "a second pad can pause")
+	var pad_rt := InputEventJoypadMotion.new()
+	pad_rt.device = 1
+	pad_rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	pad_rt.axis_value = 1.0
+	_check(InputMap.event_is_action(pad_rt, "shift_button"), "a second pad's trigger can shift")
+
+	print("Bot shift rolls")
+	var rolls := {}
+	_check(BotAI.shift_roll_due(rolls, 1, 0.5), "a new hole is rolled at once")
+	_check(not BotAI.shift_roll_due(rolls, 1, 0.5), "the same hole is not rolled again on the next tick")
+	_check(BotAI.shift_roll_due(rolls, 2, 0.5), "another hole gets its own roll")
+	BotAI.tick_shift_rolls(rolls, 0.3)
+	_check(not BotAI.shift_roll_due(rolls, 1, 0.5), "no new roll within the interval")
+	BotAI.tick_shift_rolls(rolls, 0.3)
+	_check(rolls.is_empty() and BotAI.shift_roll_due(rolls, 1, 0.5), "a new roll after the interval")
+
+	print("Debris points")
+	for case in [[100, [1.0, 2.0, 3.0]], [3, [1.0, 1.0, 1.0, 1.0, 1.0]], [8, [9.0, 0.1, 0.1, 0.1]],
+			[1, [5.0, 1.0]], [1000, [0.3, 0.3, 0.4]], [7, [0.0, 0.0]]]:
+		var shares := DebrisRules.split_points(case[0], PackedFloat64Array(case[1]))
+		var share_sum := 0
+		for share in shares:
+			share_sum += share
+		_check(shares.size() == case[1].size() and share_sum == case[0],
+			"chunk points add up to %d over %d chunks" % [case[0], case[1].size()])
+		_check(Array(shares).min() >= (1 if case[0] >= case[1].size() else 0),
+			"no chunk of %d points is short-changed or negative" % case[0])
+
+	print("Debris resting")
+	var under := Edible.new()
+	under.position = Vector3(0, 0.5, 0)
+	var over := Edible.new()
+	over.position = Vector3(0.2, 1.4, 0)
+	_check(DebrisRules.on_ground(under) and not DebrisRules.on_ground(over), "only the lower chunk is on the ground")
+	_check(DebrisRules.rests_on(over, under), "a chunk on top of another rests on it")
+	_check(not DebrisRules.rests_on(under, over), "the lower chunk does not rest on the upper one")
+	over.position.y = 6.0
+	_check(not DebrisRules.rests_on(over, under), "a chunk far above does not rest on the lower one")
+	over.position = Vector3(3.0, 1.4, 0)
+	_check(not DebrisRules.rests_on(over, under), "a chunk off to the side does not rest on it")
+	over.size = Vector3(1, 4, 1)
+	over.transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(0, 1.4, 0))
+	_check(is_equal_approx(DebrisRules.half_bounds(over).y, 0.5), "a toppled chunk is as tall as it lies")
+
+	DebrisRules.link(under, over)
+	DebrisRules.unlink_holders(over)
+	DebrisRules.link(under, over)
+	_check(under.supports.size() == 1 and over.supporters == 1, "relinking does not count a support twice")
+	DebrisRules.unlink_holders(over)
+	_check(under.supports.is_empty() and over.supporters == 0 and over.held_by.is_empty(),
+		"unlinking clears both sides")
+	under.free()
+	over.free()
+
+	print("View rules")
+	var eye := Vector3(0, 25, 12)
+	var view_tower := Rect2(-4, 3, 8, 8)
+	_check(ViewRules.hides(view_tower, 30.0, eye, Vector3.ZERO), "a tower in front of the hole hides it")
+	_check(not ViewRules.hides(view_tower, 4.0, eye, Vector3.ZERO), "low things never count")
+	_check(not ViewRules.hides(Rect2(-4, -20, 8, 8), 30.0, eye, Vector3.ZERO), "a tower behind the hole stays solid")
+	_check(ViewRules.hides(Rect2(-3, 13, 6, 6), 30.0, eye, Vector3.ZERO), "a tower around the camera counts")
+	var edge := Rect2(1.0, 3, 8, 8)
+	_check(not ViewRules.hides(edge, 30.0, Vector3(-2, 25, 12), Vector3(0, 0, 0)) \
+		and ViewRules.hides(edge, 30.0, Vector3(-2, 25, 12), Vector3(0, 0, 0), true), "a ghost keeps its state at the edge")
+
+	print("Bot growth ramp")
+	_check(is_equal_approx(BotAI.gain_at(0.0, 0.4), 0.4), "bots start with the reduced share")
+	_check(is_equal_approx(BotAI.gain_at(BotAI.GAIN_RAMP, 0.4), 1.0), "the ramp ends at full points")
+	_check(is_equal_approx(BotAI.gain_at(10.0, 1.0), 1.0), "a full start share changes nothing")
+	var ramp_hole := Hole.new()
+	var ramp_bot := BotAI.new(ramp_hole, null, 0.5)
+	_check(ramp_bot.scale_gain(7) == 7, "bots keep everything by default")
+	ramp_bot.start_gain = 0.4
+	var kept := 0
+	for i in 100:
+		kept += ramp_bot.scale_gain(1)
+	_check(absi(kept - 40) <= 1, "fractions of one-point things add up (%d)" % kept)
+	ramp_hole.free()
+
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
