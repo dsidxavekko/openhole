@@ -72,6 +72,9 @@ func _stop_line(front: float, dsign: float) -> float:
 
 func step(delta: float) -> void:
 	_traffic_time += delta
+	# Driving range along X: the Port theme cuts the roads short at the quay.
+	var west := 2.0 - game.half_extent
+	var east := minf(game.half_extent - 2.0, game.port_edge - PortRules.TURN_MARGIN)
 	if game.train != null:
 		game.train.step(delta)
 	# A car that wrapped around is now the last one in its lane: re-sort right away,
@@ -106,15 +109,15 @@ func step(delta: float) -> void:
 			leader_back = target - half_len
 			var p: Vector3 = e.position + fwd * (target - s)
 			var wrapped := false
-			if horizontal and absf(p.x) > game.half_extent - 2.0 and signf(p.x) == dsign:
-				p.x -= dsign * (game.half_extent * 2.0 - 4.0)
+			if horizontal and (p.x > east if dsign > 0.0 else p.x < west):
+				p.x -= dsign * (east - west)
 				wrapped = true
 			elif not horizontal and absf(p.z) > game.half_extent - 2.0 and signf(p.z) == dsign:
 				p.z -= dsign * (game.half_extent * 2.0 - 4.0)
 				wrapped = true
 			# A queue at a closed crossing can reach the map edge: wait there
 			# instead of reappearing inside it.
-			if wrapped and game.train != null and _lane_tail(list) < p.dot(fwd) + half_len + 1.5:
+			if wrapped and (game.train != null or game.port_edge < INF) and _lane_tail(list) < p.dot(fwd) + half_len + 1.5:
 				p = e.position
 				wrapped = false
 			e.position = p

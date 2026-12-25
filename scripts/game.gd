@@ -57,6 +57,8 @@ var _best_item := 0
 var demolition: Demolition
 ## Only on the Railway theme.
 var train: Train = null
+## Quay wall of the Port theme: water lies beyond it.
+var port_edge := INF
 var _last_tick_us := 0
 ## Breakables that reached a hole this tick: [edible, hole, whole_fits].
 var _breaking: Array = []
@@ -229,11 +231,16 @@ func _spawn_city(seed_value: int, blocks: int) -> void:
 	factory.set_theme(_theme())
 	# Night and Winter keep the dense city layout; they only recolour it.
 	var layout_theme := 0 if _theme() in [GameState.MapTheme.NIGHT, GameState.MapTheme.WINTER] else _theme()
+	if _theme() == GameState.MapTheme.PORT:
+		port_edge = PortRules.water_x(blocks)
+	var holders := {}   # ground position of a spec -> what others are stacked on
 	for spec in CityGen.generate(seed_value, blocks, layout_theme):
 		var e := factory.build(spec)
-		if _overlaps_existing(e):
+		if not PortStacks.link(e, spec.on, holders) if spec.has("on") else _overlaps_existing(e):
 			e.free()
 			continue
+		if spec.has("base"):
+			holders[spec.p] = e
 		world.add_child(e)
 		_grid_add(e)
 		demolition.prepare(e)
@@ -611,6 +618,9 @@ func _wake(e: Edible) -> void:
 		# A chunk thawed here (not by a blow-up) is not in Demolition's live list,
 		# so nothing would settle and freeze it again.
 		demolition.track(e)
+		# Whatever is stacked on a whole thing (Port) comes down with it.
+		if e.kind != "debris" and not e.supports.is_empty():
+			demolition.release(e)
 	e.sleeping = false
 
 

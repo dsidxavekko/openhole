@@ -73,6 +73,14 @@ func build_environment() -> void:
 		game.sun.light_color = Color(1.0, 0.91, 0.79)
 		game.sun.light_energy = 1.05
 		game.sun.rotation_degrees = Vector3(-50, -42, 0)
+	elif game._theme() == GameState.MapTheme.PORT:
+		# Clear sea morning: cool sky, a bright, slightly white sun.
+		env.background_color = Color("a9cfe4")
+		env.ambient_light_color = Color(0.78, 0.86, 0.95)
+		env.ambient_light_energy = 0.5
+		game.sun.light_color = Color(1.0, 0.96, 0.9)
+		game.sun.light_energy = 1.05
+		game.sun.rotation_degrees = Vector3(-52, -55, 0)
 
 	game.camera = Camera3D.new()
 	game.camera.fov = 50.0
@@ -140,6 +148,15 @@ func build_ground(half: float) -> void:
 		game.ground_mat.set_shader_parameter("has_rail", true)
 		game.ground_mat.set_shader_parameter("rail_x", TrainRules.rail_x(game._blocks()))
 		game.ground_mat.set_shader_parameter("platform", TrainRules.platform(game._blocks()))
+	elif game._theme() == GameState.MapTheme.PORT:
+		# Concrete aprons, worn asphalt with yellow dock markings, the sea.
+		game.ground_mat.set_shader_parameter("grass_color", Color("63676d"))
+		game.ground_mat.set_shader_parameter("walk_color", Color("807c74"))
+		game.ground_mat.set_shader_parameter("road_color", Color("3f4248"))
+		game.ground_mat.set_shader_parameter("line_color", Color("d9d4c4"))
+		game.ground_mat.set_shader_parameter("outside_color", Color("565a60"))
+		game.ground_mat.set_shader_parameter("has_water", true)
+		game.ground_mat.set_shader_parameter("water_x", PortRules.water_x(game._blocks()))
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = game.ground_mat
