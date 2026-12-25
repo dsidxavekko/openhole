@@ -31,7 +31,7 @@ const METEOR_SLOW_TIME := 1.5
 const BOSS_BONUS := 250
 
 
-## Events only in Classic and Battle: Solo and the Daily stay comparable.
+## Events only in matches with rivals: Solo and the Daily stay comparable.
 static func allowed(classic_or_battle: bool, daily: bool, attract: bool) -> bool:
 	return classic_or_battle and not daily and not attract
 

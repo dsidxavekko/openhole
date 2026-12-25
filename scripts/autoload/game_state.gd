@@ -58,6 +58,10 @@ var joystick_size := JoystickPrefs.DEFAULT
 var joystick_gain := JoystickPrefs.DEFAULT
 ## Achievements unlocked in the last match, shown as a toast in the menu.
 var pending_achievements: Array[String] = []
+## The friend's code being played (a ShareCode.decode() result), empty otherwise.
+## Its settings replace the player's own until end_challenge(); nothing is saved.
+var challenge := {}
+var _own_settings := {}
 
 
 func _ready() -> void:
@@ -205,7 +209,33 @@ func daily_streak() -> int:
 
 ## Today's Daily twist, or NONE outside the Daily.
 func daily_mod() -> int:
+	if ChallengeRules.is_daily(challenge):
+		return DailyMods.for_seed(challenge.seed)
 	return DailyMods.for_seed(daily_seed()) if daily and mode == Mode.SOLO else DailyMods.Kind.NONE
+
+
+func challenge_active() -> bool:
+	return not challenge.is_empty()
+
+
+func challenge_supported(data: Dictionary) -> bool:
+	return ChallengeRules.supported(data, MODE_KEYS, THEME_KEYS.size())
+
+
+## Switches to the settings of a friend's code; false when this build lacks them.
+func begin_challenge(data: Dictionary) -> bool:
+	end_challenge()
+	if not challenge_supported(data):
+		return false
+	challenge = data
+	_own_settings = ChallengeRules.apply(self, data, MODE_KEYS)
+	return true
+
+
+func end_challenge() -> void:
+	ChallengeRules.restore(self, _own_settings)
+	_own_settings = {}
+	challenge = {}
 
 
 ## The weekly goal and how far this week has got, as {stat, text, need, progress}.

@@ -46,6 +46,7 @@ var _flash: ColorRect
 var _fade: ColorRect
 var _shift_was_ready := true
 var _shift_styles := {}
+var _goal_label: Label
 
 
 func _ready() -> void:
@@ -327,6 +328,17 @@ func set_shift(ready: bool, cooldown_left: float, active: bool, active_left: flo
 	if ready and not _shift_was_ready:
 		UiTheme.bounce(shift_button)
 	_shift_was_ready = ready
+
+
+## The goal of a friend's code, under the level bar; green once beaten.
+func set_goal(text: String, beaten: bool) -> void:
+	if _goal_label == null:
+		_goal_label = UiTheme.label("", 28, HORIZONTAL_ALIGNMENT_CENTER, 800)
+		var top := _level_bar.get_parent()
+		top.add_child(_goal_label)
+		top.move_child(_goal_label, _level_bar.get_index() + 1)
+	_goal_label.text = text
+	_goal_label.modulate = Color("80ed99") if beaten else Color.WHITE
 
 
 ## Short full-screen colour flash.

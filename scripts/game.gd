@@ -86,6 +86,7 @@ var results := MatchResults.new(self)
 var ghost := GhostReplay.new(self)
 var events := MatchEvents.new(self)
 var team := TeamPlay.new(self)
+var goal := ChallengeGoal.new(self)
 
 
 func _ready() -> void:
@@ -1187,6 +1188,7 @@ func _update_hud() -> void:
 	hud.set_level(player.level, HoleRules.level_progress(player.points))
 	hud.set_effects(player.effects)
 	hud.set_combo(player.combo)
+	goal.step()
 	if mode == GameState.Mode.BATTLE and player.alive and player.out_of_zone > 0.0:
 		hud.set_zone(maxf(ZONE_OUT_LIMIT - player.out_of_zone, 0.0))
 	else:

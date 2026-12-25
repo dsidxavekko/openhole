@@ -15,10 +15,13 @@ var _sheet: PanelContainer
 var _sheet_tween: Tween
 var _lang_button: Button
 var _starting := false
+static var _dev_challenge_started := false
 
 
 func _ready() -> void:
 	theme = UiTheme.make()
+	# Coming back to the menu ends a friend's challenge.
+	GameState.end_challenge()
 	if GameState.autoplay:
 		# Smoke test: jump straight into a match.
 		var m := "classic"
@@ -38,7 +41,8 @@ func _ready() -> void:
 			push_error("game.gd does not compile")
 			get_tree().quit(1)
 			return
-		call_deferred("_start", GameState.mode, GameState.daily)
+		if not _dev_challenge():
+			call_deferred("_start", GameState.mode, GameState.daily)
 		return
 	Sfx.music("menu")
 	_start_background()
@@ -52,6 +56,19 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			_take_screenshot(arg.trim_prefix("--screenshot="))
+	_dev_challenge()
+
+
+## Dev helper: "-- --challenge=CODE" starts that challenge once.
+func _dev_challenge() -> bool:
+	if _dev_challenge_started:
+		return false
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--challenge=") and GameState.begin_challenge(ShareCode.decode(arg.trim_prefix("--challenge="))):
+			_dev_challenge_started = true
+			_start.call_deferred(GameState.mode, false)
+			return true
+	return false
 
 
 ## True when this run is a dev screenshot: it must not open sheets on its own.
@@ -76,6 +93,8 @@ func _take_screenshot(path: String) -> void:
 			_open_help()
 		if arg == "--shot-sheet=stats":
 			_open_stats()
+		if arg == "--shot-sheet=challenge":
+			_open_challenge()
 	await get_tree().create_timer(delay).timeout
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -163,6 +182,14 @@ func _build() -> void:
 	_cards.add_theme_constant_override("separation", 14)
 	box.add_child(_cards)
 	_fill_cards()
+
+	var friend := Button.new()
+	friend.text = tr("CHALLENGE_BUTTON")
+	friend.custom_minimum_size.y = 80
+	friend.pressed.connect(func():
+		Sfx.play("ui")
+		_open_challenge())
+	box.add_child(friend)
 
 	var weekly := GameState.weekly_status()
 	var hint := UiTheme.label(("✓  " if weekly.progress >= weekly.need else "")
@@ -424,6 +451,23 @@ func _open_help() -> void:
 
 func _open_stats() -> void:
 	_open_sheet(StatsPanel.new())
+
+
+func _open_challenge() -> void:
+	var p := ChallengePanel.new()
+	p.play.connect(_play_challenge)
+	_open_sheet(p)
+	# Dev helper for screenshots: "-- --code=TEXT" fills the field.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--code="):
+			p.set_text(arg.trim_prefix("--code="))
+
+
+func _play_challenge(data: Dictionary) -> void:
+	if _starting or not GameState.begin_challenge(data):
+		return
+	_starting = true
+	_start(GameState.mode, false)
 
 
 ## A short banner over the menu after a match that unlocked achievements.

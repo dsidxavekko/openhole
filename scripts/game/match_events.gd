@@ -45,7 +45,7 @@ func _init(match_game: Game) -> void:
 
 ## Called once the match is set up.
 func setup() -> void:
-	_enabled = EventRules.allowed(game.mode == GameState.Mode.CLASSIC or game.mode == GameState.Mode.BATTLE,
+	_enabled = EventRules.allowed(game.mode != GameState.Mode.SOLO,
 		GameState.daily, game.attract)
 	if not _enabled:
 		return

@@ -566,21 +566,6 @@ func _init() -> void:
 	for kind in DailyMods.COUNT:
 		_check(DailyMods.NAMES.has(kind) and DailyMods.DESCS.has(kind), "twist %d has name and description keys" % kind)
 
-	print("Share codes")
-	var share_code := ShareCode.encode("C", 123456, 4159)
-	_check(share_code == "OH1-C-123456-4159", "a code reads mode, seed and score (%s)" % share_code)
-	var share_back := ShareCode.decode(" oh1-c-123456-4159 ")
-	_check(share_back.get("mode") == "C" and share_back.get("seed") == 123456 and share_back.get("score") == 4159, "a code decodes, ignoring case and spaces")
-	_check(ShareCode.decode("OH2-C-1-1").is_empty(), "an unknown version is rejected")
-	_check(ShareCode.decode("OH1-X-1-1").is_empty(), "an unknown mode is rejected")
-	_check(ShareCode.decode("OH1-C-abc-1").is_empty(), "a non-numeric seed is rejected")
-	_check(ShareCode.decode("OH1-C-1").is_empty(), "a short code is rejected")
-	_check(ShareCode.decode("OH1-C--5-1").is_empty(), "a negative number is rejected")
-	_check(ShareCode.letter_for("classic", true) == "D", "a Daily run is always mode D")
-	_check(ShareCode.letter_for("battle", false) == "B", "Battle maps to B")
-	_check(ShareCode.score_text("S", 652) == "65.2%", "solo scores read as a percentage")
-	_check(ShareCode.score_text("C", 4159) == "4159", "other scores read as points")
-
 	print("Joystick prefs")
 	_check(JoystickPrefs.size_for(-3) == JoystickPrefs.SIZES[0] and JoystickPrefs.size_for(9) == JoystickPrefs.SIZES[2], "joystick size index is clamped")
 	_check(JoystickPrefs.apply_gain(Vector2.ZERO, 2.0) == Vector2.ZERO, "no drag means no movement")
@@ -851,6 +836,8 @@ func _init() -> void:
 	_test_events()
 
 	_test_team()
+	_test_challenge()
+
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
 
@@ -1066,3 +1053,94 @@ func _test_team() -> void:
 		"food next to a teammate's goal is worth less")
 	var share := ShareCode.encode(ShareCode.letter_for("team", false), 5, 40)
 	_check(share == "OH1-T-5-40" and ShareCode.decode(share).get("mode") == "T", "Team share codes use T")
+
+
+func _test_challenge() -> void:
+	print("Share codes")
+	var code := ShareCode.encode("C", 123456, 4159, 3, 2, 9)
+	_check(code == "OH2-C-123456-4159-3-2-9", "a code reads mode, seed, score and settings (%s)" % code)
+	var full := {"mode": "C", "seed": 123456, "score": 4159, "theme": 3, "difficulty": 2, "bots": 9}
+	_check(ShareCode.decode(" oh2-c-123456-4159-3-2-9 ") == full, "a code decodes, ignoring case and spaces")
+	var round_trips := true
+	for letter in ShareCode.MODES:
+		var map_seed: int = 20261225 if letter == "D" else 987654
+		for theme in ShareCode.MAX_THEME + 1:
+			for difficulty in ShareCode.MAX_DIFFICULTY + 1:
+				for bots in range(ShareCode.MIN_BOTS, ShareCode.MAX_BOTS + 1):
+					var back := ShareCode.decode(ShareCode.encode(letter, map_seed, 652, theme, difficulty, bots))
+					round_trips = round_trips and back == {"mode": letter, "seed": map_seed, "score": 652,
+						"theme": theme, "difficulty": difficulty, "bots": bots}
+	_check(round_trips, "every mode and setting survives a round trip")
+	_check(ShareCode.decode(ShareCode.encode("C", -42, 1)).get("seed") == -42, "a negative typed seed survives")
+	_check(ShareCode.decode(ShareCode.encode("C", 0, 0)).get("score") == 0, "zeros survive")
+
+	var old := ShareCode.decode("OH1-C-123456-4159")
+	_check(old == {"mode": "C", "seed": 123456, "score": 4159, "theme": 0, "difficulty": 1, "bots": 7},
+		"an OH1 code decodes with the default settings")
+	_check(ShareCode.decode("OH1-D-20261225-652").get("theme") == 20261225 % 6, "an OH1 Daily keeps its theme of the day")
+
+	var message := "I scored 4159 in OpenHole! Beat it: OH2-C-123456-4159-3-2-9"
+	_check(ShareCode.decode(message) == full, "the code is found in the English message")
+	_check(ShareCode.decode("Мій результат в OpenHole: 4159! Побий: OH2-C-123456-4159-3-2-9.\nОсь!") == full,
+		"the code is found in the Ukrainian message")
+	_check(ShareCode.decode("(OH2\u2013C\u2011123456\u20144159-3-2-9)") == full, "dashes changed by a messenger still work")
+	_check(ShareCode.decode("\u043e\u043d2-\u0441-123456-4159-3-2-9") == full, "Cyrillic look-alikes still work")
+	_check(ShareCode.decode("OH2-C-1 or OH1-S-5-10").get("seed") == 5, "a broken code does not hide a good one")
+
+	var bad := ["", "hello", "OH2", "OH2-C-1-1", "OH2-C-1-1-0-1", "OH2-C-1-1-0-1-7-7", "OH1-C-1", "OH1-C-1-1-1",
+		"OH1-X-1-1", "OH1-T-1-1", "OH1-C-abc-1", "OH1-C--5-1", "OH1-C-5--1", "OH1-C-+5-1", "OH1-C-5-1x",
+		"xOH1-C-5-1", "OH0-C-5-1", "OH01-C-5-1", "OH1-S-5-1001", "OH1-D-5-10", "OH1-D-20260230-10",
+		"OH1-C-99999999999999999999-1", "OH1-C-9999999999999999999-1", "OH1-C-1-1000000000",
+		"OH2-C-1-1-0-3-7", "OH2-C-1-1-0-1-2", "OH2-C-1-1-0-1-12", "a".repeat(5000) + " OH1-C-5-1"]
+	var rejected := true
+	for text: String in bad:
+		if ShareCode.parse(text) != {"error": ShareCode.ERR_INVALID}:
+			rejected = false
+			print("  accepted or misreported: ", text.left(60))
+	_check(rejected, "malformed codes are invalid")
+	_check(ShareCode.parse("OH3-C-1-1").get("error") == ShareCode.ERR_NEWER, "a later version asks for an update")
+	_check(ShareCode.parse("OH2-C-1-1-7-1-7").get("error") == ShareCode.ERR_NEWER, "an unknown theme asks for an update")
+
+	_check(ShareCode.letter_for("classic", true) == "D", "a Daily run is always mode D")
+	_check(ShareCode.letter_for("battle", false) == "B" and ShareCode.letter_for("team", false) == "T", "Battle is B, Team is T")
+	_check(ShareCode.score_text("S", 652) == "65.2%", "solo scores read as a percentage")
+	_check(ShareCode.score_text("C", 4159) == "4159", "other scores read as points")
+	_check(ShareCode.score_of(true, 65.24, 9) == 652 and ShareCode.score_of(false, 65.24, 9) == 9, "Solo scores are tenths")
+
+	print("Challenge")
+	var modes := ["classic", "solo", "battle"]
+	_check(ChallengeRules.supported(full, modes, 6), "a known mode and theme can be played")
+	_check(not ChallengeRules.supported(ShareCode.decode("OH2-T-1-1-0-1-7"), modes, 6)
+		and ChallengeRules.supported(ShareCode.decode("OH2-T-1-1-0-1-7"), modes + ["team"], 6), "Team needs the Team mode")
+	_check(not ChallengeRules.supported(ShareCode.decode("OH2-C-1-1-6-1-7"), modes, 6)
+		and ChallengeRules.supported(ShareCode.decode("OH2-C-1-1-6-1-7"), modes, 7), "a new theme needs that theme")
+	_check(not ChallengeRules.supported({}, modes, 6), "nothing is not playable")
+
+	var settings := FakeSettings.new()
+	var own := ChallengeRules.apply(settings, ShareCode.decode("OH2-D-20261201-500-4-2-9"), modes)
+	_check(settings.mode == 1 and not settings.daily and settings.map_seed == 20261201 and not settings.random_seed
+		and settings.map_theme == 4 and settings.difficulty == 2 and settings.bot_count == 9,
+		"a past Daily is played as a plain Solo match on its seed")
+	ChallengeRules.restore(settings, own)
+	_check(settings.mode == 2 and settings.daily and settings.map_seed == 11 and settings.random_seed
+		and settings.map_theme == 1 and settings.difficulty == 0 and settings.bot_count == 5,
+		"the player's own settings come back")
+	_check(not ChallengeRules.counts_for_records(ShareCode.decode("OH1-D-20261201-5")), "a Daily code writes no records")
+	_check(ChallengeRules.counts_for_records(full) and ChallengeRules.counts_for_records({}), "other matches count as usual")
+	_check(ChallengeRules.outcome(2, 1) == 1 and ChallengeRules.outcome(1, 1) == 0 and ChallengeRules.outcome(0, 1) == -1,
+		"won, tied and lost against the goal")
+	own = ChallengeRules.apply(settings, ShareCode.decode("OH2-T-1-1-0-1-5"), modes + ["team"])
+	_check(settings.team_size == 3 and settings.bot_count == 5, "a Team code brings its team size and no bot count")
+	ChallengeRules.restore(settings, own)
+	_check(settings.team_size == 2, "the team size comes back")
+
+
+class FakeSettings:
+	var mode := 2
+	var daily := true
+	var map_theme := 1
+	var team_size := 2
+	var difficulty := 0
+	var bot_count := 5
+	var random_seed := true
+	var map_seed := 11
