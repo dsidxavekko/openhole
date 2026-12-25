@@ -119,6 +119,10 @@ func _ready() -> void:
 
 	Sfx.music("match")
 	fx.make_bursts()
+	if GameState.trail != Cosmetics.Trail.NONE:
+		var trail := PlayerTrail.new()
+		add_child(trail)
+		trail.setup(GameState.trail, player, camera)
 	if mod == DailyMods.Kind.HEAD_START:
 		player.set_points(HoleRules.points_for_level(DailyMods.start_level(mod)))
 		player.snap_radius()

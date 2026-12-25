@@ -45,6 +45,9 @@ var music_volume := 0.5
 var shake := true
 var show_fps := false
 var skin := 0
+## Indices into Cosmetics.TRAILS and Cosmetics.EFFECTS.
+var trail := 0
+var swallow_fx := 0
 var graphics := 2
 var left_handed := false
 var flashes := true
@@ -92,8 +95,24 @@ func _ready() -> void:
 		left_handed = true
 	if not Skins.is_unlocked(skin):
 		skin = 0
+	_load_cosmetics()
 	apply_volume()
 	apply_graphics()
+
+
+func _load_cosmetics() -> void:
+	trail = clampi(Save.get_setting("trail", 0), 0, Cosmetics.TRAILS.size() - 1)
+	if not Cosmetics.is_unlocked(Cosmetics.TRAILS, trail):
+		trail = 0
+	swallow_fx = clampi(Save.get_setting("swallow_fx", 0), 0, Cosmetics.EFFECTS.size() - 1)
+	if not Cosmetics.is_unlocked(Cosmetics.EFFECTS, swallow_fx):
+		swallow_fx = 0
+	# Dev helpers for screenshots: "-- --trail=N --effect=N", locked or not, not saved.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--trail="):
+			trail = clampi(arg.trim_prefix("--trail=").to_int(), 0, Cosmetics.TRAILS.size() - 1)
+		elif arg.begins_with("--effect="):
+			swallow_fx = clampi(arg.trim_prefix("--effect=").to_int(), 0, Cosmetics.EFFECTS.size() - 1)
 
 
 func _exit_tree() -> void:

@@ -40,6 +40,7 @@ func finish() -> void:
 	# Smoke runs must not touch the player's records; --save-run is for testing them.
 	var save := not GameState.autoplay or "--save-run" in OS.get_cmdline_user_args()
 	var stats_before := Skins.current_stats()
+	var cosmetics_before := Cosmetics.current_stats()
 	var ach_before := Achievements.current_stats()
 	var key := GameState.record_key()
 	var lines := []
@@ -127,6 +128,7 @@ func finish() -> void:
 		for i in Skins.unlocked_set(Skins.current_stats()):
 			if not before.has(i):
 				lines.append(tr("NEW_SKIN") % tr(Skins.get_skin(i).name))
+		lines.append_array(Cosmetics.new_lines(cosmetics_before, Cosmetics.current_stats()))
 		for i in Achievements.new_set(ach_before, Achievements.current_stats()):
 			var ach_name := Achievements.name_of(i)
 			lines.append(tr("NEW_ACHIEVEMENT") % ach_name)

@@ -35,7 +35,11 @@ func eat_feedback(e: Edible, h: Hole, gained: int) -> void:
 		return
 	# Small things sound high, big things low.
 	var big := e.points >= 40
-	_eat_burst(e.position, h.color, e.extent)
+	if GameState.swallow_fx == Cosmetics.Swallow.BURST:
+		_eat_burst(e.position, h.color, e.extent)
+	else:
+		SwallowStyle.burst(_next_burst(), GameState.swallow_fx, e.position, h.color, e.extent, h.radius,
+			GameState.graphics)
 	var pitch := clampf(1.6 - log(float(e.points) + 1.0) * 0.18, 0.55, 1.6) * randf_range(0.93, 1.07)
 	Sfx.play("gulp_big" if big else "gulp", pitch, -4.0 if e.points < 3 else 0.0, 0 if big else 45)
 	# Combo tick: a rising chirp while a streak builds.
@@ -117,13 +121,19 @@ func make_bursts() -> void:
 		p.mesh = quad
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		SwallowStyle.setup(p, GameState.swallow_fx)
 		game.add_child(p)
 		_bursts.append(p)
 
 
-func _eat_burst(at: Vector3, color: Color, size: float) -> void:
+func _next_burst() -> CPUParticles3D:
 	var p := _bursts[_burst_next]
 	_burst_next = (_burst_next + 1) % _bursts.size()
+	return p
+
+
+func _eat_burst(at: Vector3, color: Color, size: float) -> void:
+	var p := _next_burst()
 	p.color = color.lightened(0.3)
 	p.global_position = at + Vector3(0, 0.3, 0)
 	p.amount = GraphicsQuality.particle_count(GameState.graphics, clampi(int(size * 6.0), 8, 18))
