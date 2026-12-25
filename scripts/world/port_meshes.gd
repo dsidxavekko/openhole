@@ -145,7 +145,7 @@ func _ship(parts: Array, s: Vector3, variant: String, c: Color) -> void:
 	var hull := Color("34495e") if variant != "tug" else c
 	var tip := Basis(Vector3.RIGHT, PI / 2.0)
 	for layer in [[0.25, 0.5, Color("8e2f25")], [(deck + 0.5) / 2.0, deck - 0.5, hull],
-			[deck + 0.08, 0.16, Color("cfd4da")]]:
+			[deck + 0.08, 0.16, Color("7e8790")]]:
 		_add(parts, Vector3(w, layer[1], body), Vector3(0, y + layer[0], -bow / 2.0), layer[2])
 		parts.append([_prism, Vector3(w, bow, layer[1]), Vector3(0, y + layer[0], body / 2.0), layer[2], tip])
 	var top := y + deck + 0.16
