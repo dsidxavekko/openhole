@@ -211,3 +211,11 @@ GHOST_LOST,Your ghost won by %.1f%% (it had %.1f%%),Примара перемо�
 GHOST_TIED,Level with your ghost: %.1f%%,Нарівні з примарою: %.1f%%
 SAME_MAP,Same map again,Та сама карта
 THEME_PORT,Port,Порт
+EVENT_TRUCK,A golden truck is on the streets!,На вулицях золота вантажівка!
+EVENT_METEOR,Meteor incoming!,Летить метеорит!
+EVENT_BOSS,A giant robot has crashed!,Упав велетенський робот!
+EVENT_TRUCK_GONE,The golden truck got away,Золота вантажівка втекла
+EVENT_TRUCK_EATEN,%s caught the golden truck,%s ковтає золоту вантажівку
+EVENT_ROCK_EATEN,%s swallowed the meteorite,%s ковтає метеорит
+EVENT_BOSS_DONE,%s finished off the giant robot,%s доїдає велетенського робота
+EVENT_BOSS_BONUS,Robot cleared! +%d,Робота з'їдено! +%d

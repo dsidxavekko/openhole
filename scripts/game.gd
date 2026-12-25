@@ -84,6 +84,7 @@ var lesson := ShiftLesson.new(self)
 var crown := LeaderCrown.new(self)
 var results := MatchResults.new(self)
 var ghost := GhostReplay.new(self)
+var events := MatchEvents.new(self)
 
 
 func _ready() -> void:
@@ -122,6 +123,7 @@ func _ready() -> void:
 
 	Sfx.music("match")
 	fx.make_bursts()
+	events.setup()
 	if mod == DailyMods.Kind.HEAD_START:
 		player.set_points(HoleRules.points_for_level(DailyMods.start_level(mod)))
 		player.snap_radius()
@@ -228,6 +230,7 @@ func _go_menu() -> void:
 
 
 func _spawn_city(seed_value: int, blocks: int) -> void:
+	events.seed_value = seed_value
 	var factory := EdibleFactory.new()
 	factory.night = _theme() == GameState.MapTheme.NIGHT
 	factory.set_theme(_theme())
@@ -401,6 +404,7 @@ func _physics_process(delta: float) -> void:
 		lesson.step(delta)
 	traffic.step(delta)
 	field.step(delta)
+	events.step(delta)
 	_swallow_step()
 	if not attract:
 		_tick_sound()
@@ -524,7 +528,7 @@ func _update_pointers() -> void:
 		var p := center + dir * minf(tx, ty)
 		found.append({"p": p, "a": dir.angle(), "c": c, "d": dist, "t": c == Color("ff4d6d"), "crown": o == crown.leader})
 	found.sort_custom(func(a, b): return a.d < b.d)
-	hud.set_pointers(found.slice(0, 4))
+	hud.set_pointers(events.add_pointer(found.slice(0, 4)))
 
 
 func _player_input() -> Vector2:
@@ -732,6 +736,8 @@ func _eat(e: Edible, h: Hole) -> void:
 				_best_item = maxi(_best_item, e.whole_points if debris else e.points)
 		if _me(h):
 			fx.eat_feedback(e, h, gained)
+	if e.has_meta("event"):
+		events.on_eaten(e, h)
 	e.queue_free()
 
 

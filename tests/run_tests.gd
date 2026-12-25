@@ -848,6 +848,7 @@ func _init() -> void:
 
 	_test_ghost()
 	_test_port()
+	_test_events()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -981,3 +982,55 @@ func _test_port() -> void:
 		and high.supporters == 1 and not high.grounded, "a stacked thing hangs on its holder")
 	low.free()
 	high.free()
+
+
+func _test_events() -> void:
+	print("Match events")
+	_check(EventRules.allowed(true, false, false), "Classic and Battle get events")
+	_check(not EventRules.allowed(false, false, false) and not EventRules.allowed(true, true, false)
+		and not EventRules.allowed(true, false, true), "no events in Solo, the Daily or the menu")
+	_check(is_equal_approx(EventRules.start_time(120.0, 0.0), 42.0)
+		and is_equal_approx(EventRules.start_time(120.0, 1.0), 66.0), "the event starts mid-match")
+	var kinds := {}
+	for i in 30:
+		kinds[EventRules.kind_for(i / 30.0)] = true
+	_check(kinds.size() == 3 and EventRules.kind_for(1.0) == EventRules.Kind.BOSS, "every kind can come up")
+	_check(EventRules.kind_from_flag("Meteor") == EventRules.Kind.METEOR
+		and EventRules.kind_from_flag("cow") == -1, "--event names")
+	_check(EventRules.can_start(50.0, 45.0, 70.0, false), "starts when its time has come")
+	_check(not EventRules.can_start(40.0, 45.0, 80.0, false) and not EventRules.can_start(50.0, 45.0, 70.0, true)
+		and not EventRules.can_start(100.0, 45.0, 20.0, false), "not early, in the Shift lesson or at the end")
+	_check(EventRules.push_distance(0.0) == EventRules.METEOR_PUSH
+		and EventRules.push_distance(EventRules.METEOR_REACH) == 0.0, "the impact push fades with distance")
+	var turns := EventRules.truck_turns(Vector2i(0, 0), Vector2i(-1, 0), 7)
+	_check(turns == [Vector2i(0, 1)], "the truck turns at a corner of the map")
+	_check(not EventRules.truck_turns(Vector2i(3, 3), Vector2i(1, 0), 7).has(Vector2i(-1, 0)), "no U-turns")
+	var rail := EventRules.truck_turns(Vector2i(3, 3), Vector2i(1, 0), 7, 3)
+	_check(rail == [Vector2i(1, 0)], "the truck never drives along the railway")
+	_check(EventRules.car_limit(0.0, 2.0, 1.0, 20.0, 2.0) == 1.0, "a far obstacle does not stop a car")
+	_check(EventRules.car_limit(15.0, 2.0, 16.0, 20.0, 2.0) == 15.5, "a car stops before an obstacle")
+	_check(EventRules.car_limit(19.0, 2.0, 19.2, 20.0, 2.0) == 19.2, "a car already there drives on")
+	var inner := Rect2(48, 48, 624, 1184)
+	_check(EventRules.edge_point(inner, Vector2.RIGHT) == Vector2(672, 640)
+		and EventRules.edge_point(inner, Vector2.UP) == Vector2(360, 48), "the pointer sits on the screen edge")
+	var props := EventProps.new()
+	var bodies: Array[Edible] = [props.truck(), props.meteorite()]
+	for i in EventProps.ROBOT.size():
+		bodies.append(props.robot_part(i))
+	var ok := true
+	var reachable := true
+	for e in bodies:
+		ok = ok and e.has_meta("bonus") and e.has_meta("event") and not e.breakable
+		reachable = reachable and HoleRules.fits(e.fit_size, HoleRules.radius_for_level(6))
+	_check(ok, "event objects are extra food and never fracture")
+	_check(reachable, "every event object fits a level 6 hole")
+	var apart := true
+	for i in EventProps.ROBOT.size():
+		for j in i:
+			var a: Array = EventProps.ROBOT[i]
+			var b: Array = EventProps.ROBOT[j]
+			var gap: Vector3 = (a[2] - b[2]).abs() - (a[1] + b[1]) * 0.5
+			apart = apart and maxf(gap.x, gap.z) > 0.05
+	_check(apart, "robot parts do not overlap")
+	for e in bodies:
+		e.free()

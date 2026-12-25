@@ -24,6 +24,8 @@ var move_dir := Vector2.ZERO
 var alive := true
 var respawn_timer := 0.0
 var out_of_zone := 0.0
+## Seconds left of being slowed by a meteor impact.
+var slow_timer := 0.0
 ## Active power-ups: Powerup.Kind -> seconds left.
 var effects := {}
 var powerups_taken := 0
@@ -161,6 +163,9 @@ func speed() -> float:
 
 func step(delta: float, bound: float) -> void:
 	var dir := move_dir.limit_length(1.0)
+	if slow_timer > 0.0:
+		slow_timer -= delta
+		dir *= EventRules.METEOR_SLOW
 	position.x = clampf(position.x + dir.x * speed() * delta, -bound, bound)
 	position.z = clampf(position.z + dir.y * speed() * delta, -bound, bound)
 	if _combo_timer > 0.0:

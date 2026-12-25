@@ -60,6 +60,8 @@ func _ready() -> void:
 	_streams["pop"] = _sweep(0.16, 320.0, 950.0, 0.0, 0.4)
 	# Train horn: a high blast, then a lower, longer one.
 	_streams["horn"] = _horn([[370.0, 466.0, 0.35], [294.0, 370.0, 0.75]], 0.3)
+	# Match event: two quick alarms, then a high note that rings.
+	_streams["event"] = _notes([880.0, 659.0, 880.0, 659.0, 1319.0], 0.11, 0.45, 0.45)
 
 
 func _exit_tree() -> void:

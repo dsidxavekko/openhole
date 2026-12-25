@@ -659,6 +659,17 @@ class PointerLayer extends Control:
 			var p: Vector2 = ptr.p - global_position
 			var a: float = ptr.a
 			var c: Color = ptr.c
+			# The match event: a diamond with an exclamation mark.
+			if ptr.get("event", false):
+				var d := PackedVector2Array([p + Vector2(0, -24), p + Vector2(22, 0), p + Vector2(0, 24),
+					p + Vector2(-22, 0), p + Vector2(0, -24)])
+				draw_colored_polygon(d.slice(0, 4), c)
+				draw_polyline(d, Color(0, 0, 0, 0.6), 3.0, true)
+				draw_line(p + Vector2(0, -11), p + Vector2(0, 4), Color(0.1, 0.1, 0.1), 5.0)
+				draw_circle(p + Vector2(0, 11), 3.0, Color(0.1, 0.1, 0.1))
+				draw_colored_polygon(PackedVector2Array([p + Vector2.from_angle(a) * 38.0,
+					p + Vector2.from_angle(a + 0.4) * 27.0, p + Vector2.from_angle(a - 0.4) * 27.0]), c)
+				continue
 			# Danger and prey differ by shape too, not only by colour: a big solid
 			# arrow with a white dot warns, a small hollow one marks prey.
 			var threat: bool = ptr.get("t", false)
