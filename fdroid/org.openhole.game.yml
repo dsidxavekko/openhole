@@ -2,8 +2,8 @@
 # Modelled on the Godot template in fdroiddata (templates/build-godot.yml) and on existing
 # Godot 4 recipes (e.g. com.game.Cascada). F-Droid builds from source only, so the editor and
 # the Android export template are compiled from the Godot sources (srclib Godot@4.7.2-stable).
-# The build is NOT verified on an F-Droid builder yet: run it through `fdroid build` or the
-# fdroiddata GitLab CI on the merge request.
+# The recipe built from source in the fdroiddata CI for 0.5.5 (pipeline 3068315165, 2026-11-14);
+# only the version and the commit changed since. The merge request itself was closed the same day.
 Categories:
   - Casual Game
 License: MIT
