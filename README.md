@@ -43,7 +43,8 @@ count towards the Phase skin.
 - **Classic** — 2 minutes vs 7 bots, biggest hole wins. Eaten holes respawn.
 - **Solo** — alone, eat as much of the city as you can in 2 minutes.
 - **Battle** — last hole standing; the safe zone shrinks.
-
+- **Team** — 2v2 or 3v3 with bots on both sides; the team with more points wins.
+  Teammates never eat each other, and markers differ by shape as well as colour.
 - **Daily challenge** — Solo on a city that is the same for everyone that day,
   with a twist of the day (Sprint, No power-ups, Power rain or Head start);
   the menu card also counts the Shifts you used on it today. Three daily missions
@@ -54,16 +55,26 @@ count towards the Phase skin.
 In Classic and Battle the biggest hole wears a crown. Eat it while you are behind and you
 get a bounty that grows with the gap (Shift is the way to do it).
 
+Matches with rivals get one surprise in the middle: a golden truck, a meteor that cracks
+the buildings around it, or a giant robot that is eaten part by part. An arrow points the way.
+
+Solo and the Daily show a ghost of your best run on the same city (it can be turned off).
+Before a match you may pick a perk: a longer Shift, a start at level 2 or a stronger magnet.
+Perk matches keep records of their own, and perks are off in the Daily and in challenges.
+
 Power-ups: magnet, speed, giant (+2 levels for a while), shield (cannot be eaten),
 and two instant ones that only the player can take: time (+10 s, not in Battle)
 and freeze (stops every bot for 3 s, not in Solo). Timed ones pause while you are shifted.
 Eating things quickly in a row builds a combo (up to +50 % points).
-Skins for your hole unlock with records. Settings: sound, music, vibration, camera shake,
+Skins, trails and swallow effects for your hole unlock with records and counters. Settings: sound, music, vibration, camera shake,
 FPS counter, graphics quality, left-handed layout, screen flashes, joystick size and
 sensitivity, bot skill and count, map theme (day city, warm suburb, night, sandy
-Mexico City, winter or the railway) and seed. On the railway map a train runs through the
+Mexico City, winter, the railway or the port) and seed. On the railway map a train runs through the
 city: eat a wagon and everything behind it brakes and stays on the track. The results screen copies a short result code
-(`OH1-C-<seed>-<points>`) to share with friends.
+(`OH2-C-<seed>-<points>-<theme>-<difficulty>-<bots>`) to share with friends. "Play a
+friend's code" in the menu starts a match on that city with their result as the goal;
+older `OH1` codes still work. In the port, containers stand in stacks that topple, and
+ships are moored at the quay.
 The Low preset is for weaker phones: 30 FPS, no dynamic shadows, simpler ground
 and half as many particles, while physics and game rules stay unchanged. After
 six sustained seconds below 24 FPS, the game suggests this preset once; it never
@@ -76,6 +87,14 @@ awards bronze, silver and gold.
 
 Buildings, buses, rocks and big trees break into chunks and collapse into the hole.
 A hole too small for a skyscraper can still bite chunks off it.
+
+## Coming next (not released yet)
+- Play a friend's code: the same city, their result to beat.
+- A ghost of your best run in Solo and the Daily, and a "Same map again" button.
+- Team mode, 2v2 and 3v3.
+- Mid-match events: golden truck, meteor, giant robot.
+- Port map with stacked containers, cranes and ships.
+- Perks before a match; trails and swallow effects to unlock.
 
 ## What's new in 0.8.5
 - Railway map: a train crosses the city, and every wagon can be eaten.

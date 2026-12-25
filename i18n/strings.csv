@@ -271,3 +271,9 @@ NEW_TRAIL,New trail: %s!,Новий слід: %s!
 NEW_EFFECT,New swallow effect: %s!,Новий ефект ковтання: %s!
 NEED_MATCHES,Matches played: %d,Зіграно матчів: %d
 NEED_LEADERS,Crowned holes eaten: %d,З'їдено дір з короною: %d
+HELP_TEAM_T,Team,Команди
+HELP_TEAM,"Your team against a bot team, 2v2 or 3v3. Teammates cannot eat each other. The team with more points wins.","Твоя команда проти команди ботів, 2×2 або 3×3. Свої одне одного не їдять. Перемагає команда, у якої більше очок."
+HELP_EVENTS_T,Events,Події
+HELP_EVENTS,"Once a match with rivals something special appears: a golden truck, a meteor or a giant robot. Follow the arrow.","Раз за матч із суперниками з'являється щось особливе: золота вантажівка, метеорит або велетенський робот. Іди за стрілкою."
+HELP_CODE_T,Friend's code,Код друга
+HELP_CODE,"The results screen copies a code. Send it to a friend, and they can play the same city and try to beat your result.","На екрані результатів можна скопіювати код. Надішли його другові, і він зіграє в тому самому місті та спробує побити твій результат."

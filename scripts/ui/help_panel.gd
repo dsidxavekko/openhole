@@ -24,6 +24,9 @@ func _ready() -> void:
 	_section(box, "HELP_POWERUPS_T", "HELP_POWERUPS")
 	_section(box, "HELP_SHIFT_T", "HELP_SHIFT")
 	_section(box, "HELP_ZONE_T", "HELP_ZONE")
+	_section(box, "HELP_TEAM_T", "HELP_TEAM")
+	_section(box, "HELP_EVENTS_T", "HELP_EVENTS")
+	_section(box, "HELP_CODE_T", "HELP_CODE")
 
 
 func _section(box: VBoxContainer, title_key: String, body_key: String) -> void:
