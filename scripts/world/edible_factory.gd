@@ -15,6 +15,7 @@ var _palette: Dictionary = ThemePalettes.for_theme(0)
 var _materials := {}
 var _shapes := {}
 var _train_meshes := {}
+var _joined_meshes := {}
 var _train_mat: StandardMaterial3D
 var _box := BoxMesh.new()
 var _cyl := CylinderMesh.new()
@@ -144,15 +145,12 @@ func _add_model(e: Edible, model_kind: String, kind: String, s: Vector3, p: Vect
 			# clamp only limits the remaining stretch.
 			sc.y = k * clampf(fit.f, ModelLibrary.BUILDING_STRETCH.x, ModelLibrary.BUILDING_STRETCH.y)
 
-	var holder := Node3D.new()
+	# One mesh centred on the body origin (see MeshFlattener).
+	var holder := MeshInstance3D.new()
+	holder.mesh = library.flat_mesh(info)
 	holder.rotation.y = PI / 2.0 if rot90 else 0.0
 	holder.scale = sc
 	e.add_child(holder)
-	var inst: Node3D = info.scene.instantiate()
-	inst.position = -a.get_center()
-	holder.add_child(inst)
-	if kind == "person":
-		_pose_idle(inst)
 	e.model_path = info.path
 	e.model_basis = holder.transform.basis
 	e.model_center = a.get_center()
@@ -168,20 +166,6 @@ func _add_model(e: Edible, model_kind: String, kind: String, s: Vector3, p: Vect
 	return size
 
 
-## Characters come with 30+ animations: freeze them in the idle pose and drop the player.
-func _pose_idle(n: Node) -> void:
-	var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if ap == null:
-		return
-	if ap.has_animation("idle"):
-		ap.play("idle")
-		ap.seek(0.0, true)
-		ap.advance(0.0)
-	ap.stop(true)
-	ap.get_parent().remove_child(ap)
-	ap.free()
-
-
 func _make_cheap(n: Node) -> void:
 	for c in n.get_children():
 		if c is GeometryInstance3D:
@@ -190,18 +174,30 @@ func _make_cheap(n: Node) -> void:
 		_make_cheap(c)
 
 
+## One vertex-coloured mesh per kind and colour (their sizes never vary).
+func _joined(e: Edible, kind: String, c: Color, parts: Array) -> void:
+	var key := kind + c.to_html()
+	if not _joined_meshes.has(key):
+		var mesh := _merge(parts)
+		mesh.surface_set_material(0, _vertex_material())
+		_joined_meshes[key] = mesh
+	var mi := MeshInstance3D.new()
+	mi.mesh = _joined_meshes[key]
+	e.add_child(mi)
+
+
 func _add_primitive(e: Edible, kind: String, s: Vector3, c: Color) -> void:
 	match kind:
 		"mailbox":
-			_part(e, _cyl, Vector3(0.12, s.y * 0.7, 0.12), Vector3(0, -s.y * 0.15, 0), Color("495057"))
-			_part(e, _box, Vector3(s.x, s.y * 0.3, s.z), Vector3(0, s.y * 0.35, 0), c)
+			_joined(e, kind, c, [
+				[_cyl, Vector3(0.12, s.y * 0.7, 0.12), Vector3(0, -s.y * 0.15, 0), Color("495057")],
+				[_box, Vector3(s.x, s.y * 0.3, s.z), Vector3(0, s.y * 0.35, 0), c]])
 		"bike":
-			_part(e, _cyl, Vector3(s.y * 0.6, 0.06, s.y * 0.6), Vector3(0, -s.y * 0.2, s.z * 0.3), Color("222222"))
-			_part(e, _cyl, Vector3(s.y * 0.6, 0.06, s.y * 0.6), Vector3(0, -s.y * 0.2, -s.z * 0.3), Color("222222"))
-			_part(e, _box, Vector3(0.08, 0.08, s.z * 0.7), Vector3(0, s.y * 0.1, 0), c)
-			for w in e.get_children():
-				if w is MeshInstance3D and w.scale.y < 0.1:
-					w.rotation.z = PI / 2.0
+			var wheel := Basis(Vector3.BACK, PI / 2.0)
+			_joined(e, kind, c, [
+				[_cyl, Vector3(s.y * 0.6, 0.06, s.y * 0.6), Vector3(0, -s.y * 0.2, s.z * 0.3), Color("222222"), wheel],
+				[_cyl, Vector3(s.y * 0.6, 0.06, s.y * 0.6), Vector3(0, -s.y * 0.2, -s.z * 0.3), Color("222222"), wheel],
+				[_box, Vector3(0.08, 0.08, s.z * 0.7), Vector3(0, s.y * 0.1, 0), c]])
 		_:
 			# hydrant, trash and anything else round.
 			_part(e, _cyl, s, Vector3.ZERO, c)
@@ -232,6 +228,15 @@ func build_train_car(car: String) -> Edible:
 	mi.mesh = _train_mesh(car)
 	e.add_child(mi)
 	return e
+
+
+func _vertex_material() -> StandardMaterial3D:
+	if _train_mat == null:
+		_train_mat = StandardMaterial3D.new()
+		_train_mat.vertex_color_use_as_albedo = true
+		_train_mat.vertex_color_is_srgb = true
+		_train_mat.roughness = 0.7
+	return _train_mat
 
 
 func _train_mesh(car: String) -> ArrayMesh:
@@ -282,12 +287,7 @@ func _train_mesh(car: String) -> ArrayMesh:
 				parts.append([_cyl, Vector3(w, 0.3, 2.16), Vector3(0, y + 1.95, z), Color("3a3d44"), along])
 			parts.append([_cyl, Vector3(0.9, 0.4, 0.9), Vector3(0, y + 2.95, 0), Color("e76f51")])
 	var mesh := _merge(parts)
-	if _train_mat == null:
-		_train_mat = StandardMaterial3D.new()
-		_train_mat.vertex_color_use_as_albedo = true
-		_train_mat.vertex_color_is_srgb = true
-		_train_mat.roughness = 0.7
-	mesh.surface_set_material(0, _train_mat)
+	mesh.surface_set_material(0, _vertex_material())
 	_train_meshes[car] = mesh
 	return mesh
 

@@ -66,6 +66,16 @@ static func shared() -> ModelLibrary:
 	return _shared
 
 
+## The whole model of a pick() result as one mesh, centred on its AABB.
+func flat_mesh(info: Dictionary) -> Mesh:
+	if not info.has("flat"):
+		var inst: Node = info.scene.instantiate()
+		_pose_idle(inst)
+		info["flat"] = MeshFlattener.flatten(inst, -(info.aabb as AABB).get_center())
+		inst.free()
+	return info["flat"]
+
+
 func has_kind(kind: String) -> bool:
 	return MODELS.has(kind)
 
@@ -191,3 +201,17 @@ static func _fix_materials(n: Node) -> void:
 				mat.roughness = 0.9
 	for c in n.get_children():
 		_fix_materials(c)
+
+
+## Characters come with 30+ animations: put them in the idle pose.
+static func _pose_idle(n: Node) -> void:
+	var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		return
+	if ap.has_animation("idle"):
+		ap.play("idle")
+		ap.seek(0.0, true)
+		ap.advance(0.0)
+	ap.stop(true)
+	ap.get_parent().remove_child(ap)
+	ap.free()

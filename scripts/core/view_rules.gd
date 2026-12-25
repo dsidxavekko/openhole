@@ -20,3 +20,9 @@ static func hides(rect: Rect2, top: float, eye: Vector3, focus: Vector3, ghosted
 	if box.grow(EYE_MARGIN + (LEAVE_MARGIN if ghosted else 0.0)).has_point(eye):
 		return true
 	return box.grow(LEAVE_MARGIN if ghosted else ENTER_MARGIN).intersects_segment(eye, focus) != null
+
+
+## Half size of the ground the match camera can see around the player: `dist` is
+## the camera distance, `aspect` width / height of the screen. Rounded up.
+static func ground_reach(dist: float, aspect: float) -> Vector2:
+	return Vector2(dist * maxf(0.67 * aspect, 0.35), dist * 0.75)

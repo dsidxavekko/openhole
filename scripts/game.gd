@@ -10,6 +10,9 @@ signal attract_finished
 const GROUND_LAYER := 1
 const EDIBLE_LAYER := 2
 const CELL := 8.0
+## Cars and loose things may leave their cell by this much before _rebin().
+const CELL_SLACK := 5.0
+const NO_EDIBLES := []
 const MAX_HOLES := 16
 const RESPAWN_TIME := 3.0
 ## Ticks a hole waits for a model to be cut before the thing falls in whole.
@@ -33,6 +36,7 @@ var ground_mat: ShaderMaterial
 var world: Node3D
 
 var grid := {}            # Vector2i -> Array[Edible]
+var _cell_extent := {}    # Vector2i -> widest thing ever in that cell
 var awake := {}           # Edible -> true (dynamic bodies, need re-binning)
 var falling: Array[Edible] = []
 var total_points := 0
@@ -354,11 +358,34 @@ func _grid_add(e: Edible) -> void:
 	if not grid.has(e.cell):
 		grid[e.cell] = []
 	grid[e.cell].append(e)
+	if e.extent > _cell_extent.get(e.cell, 0.0):
+		_cell_extent[e.cell] = e.extent
 
 
 func _grid_remove(e: Edible) -> void:
 	if grid.has(e.cell):
 		grid[e.cell].erase(e)
+
+
+## Cells with something a hole of radius `r` and magnet radius `mr` may touch.
+## Big things reach out of their cell, so each cell knows its widest one.
+func _cells_in_reach(p: Vector3, r: float, mr: float) -> Array:
+	var out := []
+	var far := maxf(r + 11.0, mr + 2.0)
+	var a := _cell_of(p - Vector3(far, 0, far))
+	var b := _cell_of(p + Vector3(far, 0, far))
+	for x in range(a.x, b.x + 1):
+		var dx := maxf(maxf(x * CELL - p.x, p.x - (x + 1) * CELL), 0.0)
+		for z in range(a.y, b.y + 1):
+			var c := Vector2i(x, z)
+			var bucket: Array = grid.get(c, NO_EDIBLES)
+			if bucket.is_empty():
+				continue
+			var dz := maxf(maxf(z * CELL - p.z, p.z - (z + 1) * CELL), 0.0)
+			var reach := maxf(r + float(_cell_extent[c]) * 0.5 + 0.3, mr) + CELL_SLACK
+			if dx * dx + dz * dz <= reach * reach:
+				out.append(bucket)
+	return out
 
 
 func _cells_around(p: Vector3, reach: float) -> Array:
@@ -561,6 +588,14 @@ func _player_input() -> Vector2:
 	return JoystickPrefs.apply_gain(v, JoystickPrefs.gain_for(GameState.joystick_gain))
 
 
+## Half size of the ground on screen (see ViewRules); everything in the menu.
+func view_reach() -> Vector2:
+	if attract:
+		return Vector2(half_extent, half_extent) * 2.0
+	var screen := get_viewport().get_visible_rect().size
+	return ViewRules.ground_reach(24.0 + player.radius * 5.5, screen.x / maxf(screen.y, 1.0))
+
+
 func _swallow_step() -> void:
 	for h in holes:
 		# A shifted hole eats no city (and its magnet does not pull).
@@ -570,13 +605,19 @@ func _swallow_step() -> void:
 		var hp := h.position
 		var mr := h.magnet_radius()
 		var ms := h.magnet_strength()
-		for bucket in _cells_around(hp, maxf(r + 11.0, mr + 2.0)):
+		for bucket in _cells_in_reach(hp, r, mr):
 			for e: Edible in bucket:
 				if e.falling_into != null:
 					continue
-				var dx := e.position.x - hp.x
-				var dz := e.position.z - hp.z
-				var d := sqrt(dx * dx + dz * dz)
+				# Most things around are out of reach: drop them first.
+				var at := e.position
+				var dx := at.x - hp.x
+				var dz := at.z - hp.z
+				var reach := maxf(r + e.extent * 0.5 + 0.3, mr)
+				var d2 := dx * dx + dz * dz
+				if d2 > reach * reach:
+					continue
+				var d := sqrt(d2)
 				# Things that do not fit stay static: the hole slides under them,
 				# unless they can fall apart and a chunk would fit.
 				if not HoleRules.fits(e.fit_size, r):

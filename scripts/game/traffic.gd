@@ -7,6 +7,10 @@ const LIGHT_CYCLE := 16.0
 var movers := {}          # Edible -> true (driving cars)
 var lanes := {}           # lane key -> Array[Edible], leader first
 var _traffic_time := 0.0
+## Lanes nobody can see move in bigger steps, a few of them each tick.
+const FAR_EVERY := 4
+const FAR_MARGIN := 18.0
+var _tick := 0
 
 var game: Game
 
@@ -80,9 +84,25 @@ func step(delta: float) -> void:
 	# A car that wrapped around is now the last one in its lane: re-sort right away,
 	# otherwise it keeps the leader slot and drives through the car in front of it.
 	var wrapped_lanes: Array[String] = []
+	_tick += 1
+	var near := game.view_reach() + Vector2(FAR_MARGIN, FAR_MARGIN)
+	var focus := game.player.position
+	var turn := 0
+	var tick_delta := delta
 	for key in lanes:
 		var list: Array = lanes[key]
+		if list.size() < 2:
+			continue
 		var horizontal: bool = (key as String).begins_with("h")
+		delta = tick_delta
+		turn += 1
+		var first = list[1]
+		if is_instance_valid(first):
+			var at: Vector3 = first.position
+			if absf(at.z - focus.z) > near.y if horizontal else absf(at.x - focus.x) > near.x:
+				if (_tick + turn) % FAR_EVERY != 0:
+					continue
+				delta = tick_delta * FAR_EVERY
 		var green := _green(horizontal)
 		var leader_back := INF
 		# Cars between the railway and the next crossing (see Train.limit).
@@ -109,6 +129,9 @@ func step(delta: float) -> void:
 			if not game.events.blockers.is_empty():
 				target = game.events.limit(e, fwd, s, target)
 			leader_back = target - half_len
+			# Waiting cars (most of them at a red light) cost nothing more.
+			if target == s:
+				continue
 			var p: Vector3 = e.position + fwd * (target - s)
 			var wrapped := false
 			if horizontal and (p.x > east if dsign > 0.0 else p.x < west):
