@@ -88,7 +88,9 @@ awards bronze, silver and gold.
 Buildings, buses, rocks and big trees break into chunks and collapse into the hole.
 A hole too small for a skyscraper can still bite chunks off it.
 
-## Coming next (not released yet)
+## What's new in 0.9.0
+- Much smoother on phones: far fewer draw calls, a cheaper game tick and no freezes when
+  buildings collapse. Phones offer Low (30 FPS) and Medium (60 FPS); High stays on PC.
 - Play a friend's code: the same city, their result to beat.
 - A ghost of your best run in Solo and the Daily, and a "Same map again" button.
 - Team mode, 2v2 and 3v3.

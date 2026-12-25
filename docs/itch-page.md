@@ -25,10 +25,12 @@ After that you are a normal hole again and must wait 8 seconds for the next Shif
 Choose the moment well.
 
 **Modes:** Classic (2 minutes vs bots, biggest hole wins), Solo, Battle (last hole
-standing, the safe zone shrinks) and a Daily challenge. Shift works in all of them.
+standing, the safe zone shrinks), Team (2v2 or 3v3) and a Daily challenge. Shift works
+in all of them. Send a friend the code of your result and they can try to beat it.
 
-**Maps:** a sunny day city, a warm suburb, a moonlit night city and the new sandy
-**Mexico City** with terracotta low-rise blocks and a low golden sun. Cars, people
+**Maps:** a sunny day city, a warm suburb, a moonlit night city, sandy
+**Mexico City** with terracotta low-rise blocks and a low golden sun, a snowy winter, a
+**Railway** with an edible train and the new **Port** with container stacks and ships. Cars, people
 and props take their colours from the map, and every Daily challenge picks one.
 
 ## Theme: SHIFT
@@ -60,6 +62,9 @@ bigger hole appears close by and time slows down until you press the button.
 
 ## What's new since launch
 
+- **v0.9.0** — much smoother play; friend's codes, a ghost of your best run, a Team
+  mode, a Port map, mid-match events (golden truck, meteor, giant robot), perks, and
+  trails and swallow effects to unlock.
 - **v0.8.5** — a Railway map with a train you can eat wagon by wagon, a crown on
   the leader with a bounty for eating it, a weekly challenge that unlocks two
   skins, and music with its own volume slider.

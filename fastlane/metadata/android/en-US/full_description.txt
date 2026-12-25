@@ -8,15 +8,21 @@ Press SHIFT and for 3.5 seconds your hole turns small and fast. Nobody can eat y
 <li><b>Classic</b>: 2 minutes against bots, the biggest hole wins. Eaten holes respawn.</li>
 <li><b>Solo</b>: alone, eat as much of the city as you can in 2 minutes.</li>
 <li><b>Battle</b>: last hole standing while the safe zone shrinks.</li>
+<li><b>Team</b>: 2v2 or 3v3 with bots on both sides, the team with more points wins.</li>
 <li><b>Daily challenge</b>: Solo on a city that is the same for everyone that day.</li>
+<li><b>A friend's code</b>: the same city, with their result to beat.</li>
 </ul>
 
 <b>Features</b>
 <ul>
 <li>Buildings, buses and rocks break into chunks and collapse into the hole. A hole that is too small for a skyscraper can still bite pieces off it.</li>
-<li>Power-ups: magnet, speed, giant and shield. They pause while you are shifted.</li>
+<li>Power-ups: magnet, speed, giant, shield, extra time and freeze. The timed ones pause while you are shifted.</li>
+<li>One surprise in every match with rivals: a golden truck, a meteor or a giant robot to eat part by part.</li>
+<li>A ghost of your best run to race in Solo and the Daily challenge.</li>
+<li>Seven maps, among them a railway with an edible train and a port with stacked containers and ships.</li>
+<li>Optional perks before a match: a longer Shift, a head start or a stronger magnet.</li>
 <li>Eating quickly in a row builds a combo for bonus points.</li>
-<li>Skins for your hole unlock with your records.</li>
+<li>Skins, trails and swallow effects unlock as you play.</li>
 <li>A how-to-play sheet on first launch, a stats screen with 15 achievements and a daily streak.</li>
 <li>Low graphics for weaker phones: 30 FPS, no dynamic shadows, simpler ground and fewer particles, with a one-time hint after sustained low FPS.</li>
 <li>A left-handed layout and a screen-flash toggle.</li>
