@@ -1,3 +1,4 @@
+class_name Game
 extends Node3D
 ## Match controller: builds the world, runs the swallow physics,
 ## holes vs holes, bots and the three game modes.
@@ -14,15 +15,7 @@ const RESPAWN_TIME := 3.0
 ## Ticks a hole waits for a model to be cut before the thing falls in whole.
 const BREAK_WAIT_TICKS := 180
 const ZONE_OUT_LIMIT := 4.0
-const CAM_PITCH := 65.0
-const POWERUP_COUNT := 6
-const POWERUP_RESPAWN := 18.0
 const ATTRACT_TIME := 90.0
-const POPUP_POOL := 12
-const BURST_POOL := 8
-## Traffic light cycle: horizontal green, all red, vertical green, all red.
-const LIGHT_CYCLE := 16.0
-const GROUND_SHADER := preload("res://scripts/world/ground.gdshader")
 
 const HOLE_COLORS := [Color("4cc9f0"), Color("f72585"), Color("ffd60a"), Color("80ed99"),
 	Color("ff8500"), Color("b388eb"), Color("ff595e"), Color("f8f9fa"), Color("06d6a0"),
@@ -53,27 +46,12 @@ var zone_start := 0.0
 var zone_radius := 0.0
 var _rebin_timer := 0.0
 var _hud_timer := 0.0
-var _vibrate_cooldown := 0.0
 var _player_bot: BotAI = null
 var half_extent := 100.0
-var movers := {}          # Edible -> true (driving cars)
-var lanes := {}           # lane key -> Array[Edible], leader first
-var _traffic_time := 0.0
-var powerups: Array[Powerup] = []
-var _powerup_timers: Array[float] = []
 var _flung := {}          # diagnostics: objects thrown into the air
 var attract := false
 var _attract_time := 0.0
 var _orbit := 0.0
-var _shake := 0.0         # camera trauma 0..1
-## See-through things in front of the camera: Edible -> [[mesh, its override], ...].
-var _ghosts := {}
-var _ghost_timer := 0.0
-var _ghost_mat: StandardMaterial3D
-var _popups: Array[Label3D] = []
-var _popup_next := 0
-var _bursts: Array[CPUParticles3D] = []
-var _burst_next := 0
 var _last_tick := -1
 var _best_item := 0
 var demolition: Demolition
@@ -82,32 +60,27 @@ var train: Train = null
 var _last_tick_us := 0
 ## Breakables that reached a hole this tick: [edible, hole, whole_fits].
 var _breaking: Array = []
-## Chunk points eaten by the player, shown as one "+N" per collapse.
-var _debris_gain := 0
-var _debris_gain_timer := 0.0
 var _frame_ms_sum := 0.0
 var _frames := 0
 ## The one-time "press SHIFT" hint is up (first ever match).
 var _hint_shown := false
-## First-match Shift lesson: 0 off, 1 waiting, 2 slow-mo waiting for the button, 3 diving, 4 done.
-var _tut := 0
-var _tut_time := 0.0
-var _tut_target: Hole = null
 ## Player shift kills in quick succession (see HoleRules.SHIFT_CHAIN_WINDOW).
 var _shift_chain := 0
 var _shift_chain_timer := 0.0
 var _shift_chain_max := 0
 var _time_bonus := 0.0
-## Leader crown: on in Classic and Battle only, never Solo, Daily or attract.
-var _crowns := false
-var _leader: Hole = null
-## Notices waiting for a quiet moment.
-var _crown_hint := false
-var _crown_taken := false
-var _ring_mesh: TorusMesh
 var _ground_pos := PackedVector4Array()
 var _ground_cols := PackedVector4Array()
 var _low_fps_monitor := GraphicsQuality.LowFpsMonitor.new()
+## The parts of the match, each with its own state.
+var stage := MatchStage.new(self)
+var traffic := Traffic.new(self)
+var field := PowerupField.new(self)
+var fx := MatchFx.new(self)
+var see_through := SeeThrough.new(self)
+var lesson := ShiftLesson.new(self)
+var crown := LeaderCrown.new(self)
+var results := MatchResults.new(self)
 
 
 func _ready() -> void:
@@ -118,34 +91,34 @@ func _ready() -> void:
 	_ground_pos.resize(MAX_HOLES)
 	_ground_cols.resize(MAX_HOLES)
 	time_left = GameState.match_time()
-	GameState.graphics_changed.connect(_apply_graphics)
-	_build_environment()
+	GameState.graphics_changed.connect(stage.apply_graphics)
+	stage.build_environment()
 	var blocks := _blocks()
 	var half := CityGen.map_extent(blocks) / 2.0
 	bound = half - 2.0
 	half_extent = half
-	_build_ground(half)
-	_apply_graphics()
+	stage.build_ground(half)
+	stage.apply_graphics()
 	demolition = Demolition.new()
 	demolition.game = self
 	add_child(demolition)
 	_spawn_city(randi() % 1000000 if attract else GameState.resolve_seed(), blocks)
 	_spawn_holes()
-	_crowns = not attract and mode != GameState.Mode.SOLO and not GameState.daily
-	_crown_hint = _crowns and not Save.get_setting("crown_hint_seen", false)
+	crown.enabled = not attract and mode != GameState.Mode.SOLO and not GameState.daily
+	crown.hint = crown.enabled and not Save.get_setting("crown_hint_seen", false)
 	if mode == GameState.Mode.BATTLE:
 		zone_start = half * 1.45
 		zone_radius = zone_start
 	var mod := DailyMods.Kind.NONE if attract else GameState.daily_mod()
-	for i in (2 if attract else DailyMods.powerup_count(POWERUP_COUNT, mod)):
-		_spawn_powerup()
-	_make_popups()
+	for i in (2 if attract else DailyMods.powerup_count(field.POWERUP_COUNT, mod)):
+		field.spawn()
+	fx.make_popups()
 	running = true
 	if attract:
 		return
 
 	Sfx.music("match")
-	_make_bursts()
+	fx.make_bursts()
 	if mod == DailyMods.Kind.HEAD_START:
 		player.set_points(HoleRules.points_for_level(DailyMods.start_level(mod)))
 		player.snap_radius()
@@ -169,7 +142,7 @@ func _ready() -> void:
 		hud.show_shift_hint()
 		# Shift needs rivals: the lesson only runs where there are bots.
 		if mode != GameState.Mode.SOLO:
-			_tut = 1
+			lesson.stage = 1
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			_take_screenshot(arg.trim_prefix("--screenshot="))
@@ -181,14 +154,6 @@ func _blocks() -> int:
 
 func _theme() -> int:
 	return GameState.map_theme if attract else GameState.match_theme()
-
-
-func _apply_graphics() -> void:
-	var p := GraphicsQuality.preset(GameState.graphics)
-	if is_instance_valid(sun):
-		sun.shadow_enabled = p["shadows"]
-	if ground_mat != null:
-		ground_mat.set_shader_parameter("simple_ground", p["simple_ground"])
 
 
 ## Dev helper: "-- --autoplay --screenshot=/path/shot.png" saves a frame after 8 s.
@@ -257,131 +222,6 @@ func _go_menu() -> void:
 
 # --- World -----------------------------------------------------------------
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("9ad1f5")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.78, 0.85)
-	env.ambient_light_energy = 0.45
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.shadow_enabled = true
-	sun.shadow_normal_bias = 1.5
-	sun.shadow_blur = 1.5
-	sun.directional_shadow_max_distance = 90.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	add_child(sun)
-
-	if _theme() == GameState.MapTheme.NIGHT:
-		# Night is a cheap palette swap: darker sky colour and a dim moon.
-		# No sky gradient, no fog, no shader extras — those lagged phones.
-		env.background_color = Color("0d1024")
-		env.ambient_light_color = Color(0.32, 0.36, 0.52)
-		env.ambient_light_energy = 0.5
-		sun.light_color = Color(0.58, 0.68, 1.0)
-		sun.light_energy = 0.55
-	elif _theme() == GameState.MapTheme.MEXICO:
-		# Hollywood-Mexico light: a sandy haze in the sky, a golden low sun and
-		# warm bounce. Colours only — no fog, no sky shader (see night above).
-		env.background_color = Color("e9d3ab")
-		env.ambient_light_color = Color(1.0, 0.88, 0.72)
-		env.ambient_light_energy = 0.55
-		sun.light_color = Color("ffd79a")
-		sun.light_energy = 1.15
-		sun.rotation_degrees = Vector3(-48, -28, 0)
-	elif _theme() == GameState.MapTheme.WINTER:
-		# Pale blue overcast: cool sky, cool bounce, a slightly weaker sun.
-		env.background_color = Color("cfdfee")
-		env.ambient_light_color = Color(0.82, 0.9, 1.0)
-		env.ambient_light_energy = 0.6
-		sun.light_color = Color(0.92, 0.96, 1.0)
-		sun.light_energy = 0.95
-	elif _theme() == GameState.MapTheme.RAILWAY:
-		# Hazy late afternoon over the yards: a low, warm sun.
-		env.background_color = Color("c8d3d8")
-		env.ambient_light_color = Color(0.84, 0.84, 0.88)
-		env.ambient_light_energy = 0.5
-		sun.light_color = Color(1.0, 0.91, 0.79)
-		sun.light_energy = 1.05
-		sun.rotation_degrees = Vector3(-50, -42, 0)
-
-	camera = Camera3D.new()
-	camera.fov = 50.0
-	camera.far = 600.0
-	camera.rotation_degrees = Vector3(-CAM_PITCH, 0, 0)
-	# Camera follows the interpolated hole itself, so it must not be interpolated again.
-	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(camera)
-
-	world = Node3D.new()
-	add_child(world)
-
-
-func _build_ground(half: float) -> void:
-	var size := half * 2.0 + 120.0
-	var body := StaticBody3D.new()
-	body.collision_layer = GROUND_LAYER
-	body.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(size, 2.0, size)
-	cs.shape = box
-	cs.position.y = -1.0
-	body.add_child(cs)
-	add_child(body)
-
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(size, size)
-	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = GROUND_SHADER
-	ground_mat.set_shader_parameter("half_extent", half)
-	ground_mat.set_shader_parameter("block_size", CityGen.BLOCK)
-	ground_mat.set_shader_parameter("pitch", CityGen.PITCH)
-	ground_mat.set_shader_parameter("road", CityGen.ROAD)
-	ground_mat.set_shader_parameter("sidewalk", CityGen.SIDEWALK)
-	if _theme() == GameState.MapTheme.SUBURB:
-		ground_mat.set_shader_parameter("grass_color", Color("7fb069"))
-		ground_mat.set_shader_parameter("road_color", Color("5c5f66"))
-		ground_mat.set_shader_parameter("walk_color", Color("9a9a90"))
-	elif _theme() == GameState.MapTheme.NIGHT:
-		ground_mat.set_shader_parameter("grass_color", Color("23311f"))
-		ground_mat.set_shader_parameter("walk_color", Color("2a2c3a"))
-		ground_mat.set_shader_parameter("road_color", Color("1d1f27"))
-		ground_mat.set_shader_parameter("line_color", Color("ffd98a"))
-		ground_mat.set_shader_parameter("outside_color", Color("121a11"))
-	elif _theme() == GameState.MapTheme.MEXICO:
-		# Packed sand yards, sun-bleached asphalt, dusty kerbs.
-		ground_mat.set_shader_parameter("grass_color", Color("c9a877"))
-		ground_mat.set_shader_parameter("walk_color", Color("dcc7a4"))
-		ground_mat.set_shader_parameter("road_color", Color("8b8073"))
-		ground_mat.set_shader_parameter("line_color", Color("f0e2c4"))
-		ground_mat.set_shader_parameter("outside_color", Color("c9ad7e"))
-	elif _theme() == GameState.MapTheme.WINTER:
-		# Snow on the lawns and kerbs, wet dark asphalt.
-		ground_mat.set_shader_parameter("grass_color", Color("e6edf5"))
-		ground_mat.set_shader_parameter("walk_color", Color("c9d3df"))
-		ground_mat.set_shader_parameter("road_color", Color("5d6571"))
-		ground_mat.set_shader_parameter("line_color", Color("e9edf2"))
-		ground_mat.set_shader_parameter("outside_color", Color("d9e2ec"))
-	elif _theme() == GameState.MapTheme.RAILWAY:
-		ground_mat.set_shader_parameter("grass_color", Color("869660"))
-		ground_mat.set_shader_parameter("walk_color", Color("b7ada0"))
-		ground_mat.set_shader_parameter("road_color", Color("4d4c50"))
-		ground_mat.set_shader_parameter("outside_color", Color("74834f"))
-		ground_mat.set_shader_parameter("has_rail", true)
-		ground_mat.set_shader_parameter("rail_x", TrainRules.rail_x(_blocks()))
-		ground_mat.set_shader_parameter("platform", TrainRules.platform(_blocks()))
-	var mi := MeshInstance3D.new()
-	mi.mesh = plane
-	mi.material_override = ground_mat
-	add_child(mi)
-
 
 func _spawn_city(seed_value: int, blocks: int) -> void:
 	var factory := EdibleFactory.new()
@@ -400,8 +240,8 @@ func _spawn_city(seed_value: int, blocks: int) -> void:
 		total_points += e.points
 		total_count += 1
 		if e.moving:
-			_add_mover(e)
-	_sort_lanes()
+			traffic.add_mover(e)
+	traffic.sort_lanes()
 	if _theme() == GameState.MapTheme.RAILWAY:
 		train = Train.new()
 		train.setup(self, factory, blocks)
@@ -522,7 +362,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		time_left -= delta
 		Sfx.music_rate(MusicSynth.tempo_for(time_left))
-	_vibrate_cooldown -= delta
+	fx.vibrate_cooldown -= delta
 	if _shift_chain_timer > 0.0:
 		_shift_chain_timer -= delta
 		if _shift_chain_timer <= 0.0:
@@ -548,10 +388,10 @@ func _physics_process(delta: float) -> void:
 			if h.respawn_timer <= 0.0:
 				_respawn(h)
 
-	if _tut > 0 and _tut < 4:
-		_tutorial_step(delta)
-	_traffic_step(delta)
-	_powerup_step(delta)
+	if lesson.stage > 0 and lesson.stage < 4:
+		lesson.step(delta)
+	traffic.step(delta)
+	field.step(delta)
 	_swallow_step()
 	if not attract:
 		_tick_sound()
@@ -560,14 +400,14 @@ func _physics_process(delta: float) -> void:
 		_holes_step()
 	if mode == GameState.Mode.BATTLE:
 		_zone_step(delta)
-	if _crowns:
-		_crown_step()
+	if crown.enabled:
+		crown.step()
 
 	_rebin_timer -= delta
 	if _rebin_timer <= 0.0:
 		_rebin_timer = 0.5
 		_rebin()
-		_sort_lanes()
+		traffic.sort_lanes()
 		demolition.tick()
 
 	_update_ground()
@@ -596,21 +436,21 @@ func _process(delta: float) -> void:
 		sun.directional_shadow_max_distance = dist * 1.8
 		return
 	var d := 24.0 + player.radius * 5.5
-	var pitch := deg_to_rad(CAM_PITCH)
+	var pitch := deg_to_rad(stage.CAM_PITCH)
 	var target := focus + Vector3(0, sin(pitch) * d, cos(pitch) * d)
 	if camera.position == Vector3.ZERO:
 		camera.position = target
 	else:
 		camera.position = camera.position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
 	sun.directional_shadow_max_distance = d * 1.6
-	_ghost_step(delta, focus)
-	_shake = maxf(_shake - delta * 1.6, 0.0)
-	if _debris_gain_timer > 0.0:
-		_debris_gain_timer -= delta
-		if _debris_gain_timer <= 0.0 and _debris_gain > 0:
-			_popup(player, "+%d" % _debris_gain, player.color.lightened(0.5) if _debris_gain < 50 else Color("ffd60a"))
-			_debris_gain = 0
-	var amp := _shake * _shake * (0.6 + player.radius * 0.08) if GameState.shake else 0.0
+	see_through.step(delta, focus)
+	fx.shake = maxf(fx.shake - delta * 1.6, 0.0)
+	if fx.debris_gain_timer > 0.0:
+		fx.debris_gain_timer -= delta
+		if fx.debris_gain_timer <= 0.0 and fx.debris_gain > 0:
+			fx.popup(player, "+%d" % fx.debris_gain, player.color.lightened(0.5) if fx.debris_gain < 50 else Color("ffd60a"))
+			fx.debris_gain = 0
+	var amp := fx.shake * fx.shake * (0.6 + player.radius * 0.08) if GameState.shake else 0.0
 	camera.h_offset = randf_range(-amp, amp)
 	camera.v_offset = randf_range(-amp, amp)
 	if running:
@@ -622,54 +462,6 @@ func _process(delta: float) -> void:
 	if _hud_timer <= 0.0 and running:
 		_hud_timer = 0.2
 		_update_hud()
-
-
-## Ten times a second: tall things that hide the player's hole, or that the
-## camera is inside of, turn see-through until they are out of the way.
-func _ghost_step(delta: float, focus: Vector3) -> void:
-	_ghost_timer -= delta
-	if _ghost_timer > 0.0:
-		return
-	_ghost_timer = 0.1
-	var eye := camera.position
-	var hiding := {}
-	var reach := Vector2(eye.x - focus.x, eye.z - focus.z).length() * 0.5 + 12.0
-	for bucket in _cells_around((eye + focus) * 0.5, reach):
-		for e: Edible in bucket:
-			if e.falling_into == null and ViewRules.hides(_footprint(e),
-					e.position.y + e.height * 0.5, eye, focus, _ghosts.has(e)):
-				hiding[e] = true
-	for item in _ghosts.keys():
-		if not is_instance_valid(item):
-			_ghosts.erase(item)
-		elif not hiding.has(item):
-			for pair in _ghosts[item]:
-				if is_instance_valid(pair[0]):
-					(pair[0] as GeometryInstance3D).material_override = pair[1]
-			_ghosts.erase(item)
-	for e: Edible in hiding:
-		if _ghosts.has(e):
-			continue
-		var meshes := []
-		for m: GeometryInstance3D in e.find_children("*", "GeometryInstance3D", true, false):
-			meshes.append([m, m.material_override])
-			m.material_override = _ghost_material()
-		_ghosts[e] = meshes
-
-
-## One shared material, so ghosts cost no extra textures or shaders per model.
-func _ghost_material() -> StandardMaterial3D:
-	if _ghost_mat == null:
-		_ghost_mat = StandardMaterial3D.new()
-		_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		# Unshaded: sunlit walls would add up to a white glare.
-		_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_ghost_mat.albedo_color = Color(0.5, 0.58, 0.7, 0.16)
-	return _ghost_mat
-
-
-func _add_shake(amount: float) -> void:
-	_shake = minf(_shake + amount, 1.0)
 
 
 func _performance_hint(delta: float) -> void:
@@ -720,7 +512,7 @@ func _update_pointers() -> void:
 		var tx := (inner.size.x / 2.0) / maxf(absf(dir.x), 0.001)
 		var ty := (inner.size.y / 2.0) / maxf(absf(dir.y), 0.001)
 		var p := center + dir * minf(tx, ty)
-		found.append({"p": p, "a": dir.angle(), "c": c, "d": dist, "t": c == Color("ff4d6d"), "crown": o == _leader})
+		found.append({"p": p, "a": dir.angle(), "c": c, "d": dist, "t": c == Color("ff4d6d"), "crown": o == crown.leader})
 	found.sort_custom(func(a, b): return a.d < b.d)
 	hud.set_pointers(found.slice(0, 4))
 
@@ -811,7 +603,7 @@ func _wake(e: Edible) -> void:
 	if e.freeze:
 		var was_moving := e.moving
 		e.moving = false
-		movers.erase(e)
+		traffic.movers.erase(e)
 		e.freeze = false
 		if was_moving:
 			e.linear_velocity = e.transform.basis.z * e.move_speed
@@ -824,208 +616,14 @@ func _wake(e: Edible) -> void:
 
 # --- Traffic ---------------------------------------------------------------
 
-func _lane_key(e: Edible) -> String:
-	var fwd := e.transform.basis.z
-	if absf(fwd.x) > 0.5:
-		return "h%d:%d" % [roundi(e.position.z * 10.0), signi(roundi(fwd.x))]
-	return "v%d:%d" % [roundi(e.position.x * 10.0), signi(roundi(fwd.z))]
-
-
-func _add_mover(e: Edible) -> void:
-	var key := _lane_key(e)
-	if not lanes.has(key):
-		lanes[key] = []
-		# One speed per lane, so cars never catch up with each other.
-		lanes[key].append(randf_range(5.0, 8.0))
-	e.move_speed = lanes[key][0]
-	lanes[key].append(e)
-	movers[e] = true
-
-
-## Leader first (largest coordinate along the driving direction); slot 0 is the speed.
-func _sort_lanes() -> void:
-	for key in lanes.keys():
-		_sort_lane(key)
-
-
-func _sort_lane(key: String) -> void:
-	var list: Array = lanes[key]
-	var speed: float = list[0]
-	var cars: Array = []
-	for i in range(1, list.size()):
-		var e = list[i]
-		if is_instance_valid(e) and e.moving:
-			cars.append(e)
-	cars.sort_custom(func(a: Edible, b: Edible):
-		return a.position.dot(a.transform.basis.z) > b.position.dot(b.transform.basis.z))
-	lanes[key] = [speed] + cars
-
-
-func _green(horizontal: bool) -> bool:
-	var t := fmod(_traffic_time, LIGHT_CYCLE)
-	return t < 5.0 if horizontal else (t >= 8.0 and t < 13.0)
-
-
-## Stop position (car front, along the driving direction) before the next crossing, or INF.
-func _stop_line(front: float, dsign: float) -> float:
-	# Crossing centres in world coords are -half + ROAD/2 + j * PITCH; in "s" they are mirrored by dsign.
-	var best := INF
-	var blocks := _blocks()
-	for j in blocks + 1:
-		var c := (-half_extent + CityGen.ROAD / 2.0 + j * CityGen.PITCH) * dsign
-		var line := c - CityGen.ROAD / 2.0 - 0.3
-		if line >= front - 0.05 and line < best:
-			best = line
-	return best
-
-
-func _traffic_step(delta: float) -> void:
-	_traffic_time += delta
-	if train != null:
-		train.step(delta)
-	# A car that wrapped around is now the last one in its lane: re-sort right away,
-	# otherwise it keeps the leader slot and drives through the car in front of it.
-	var wrapped_lanes: Array[String] = []
-	for key in lanes:
-		var list: Array = lanes[key]
-		var horizontal: bool = (key as String).begins_with("h")
-		var green := _green(horizontal)
-		var leader_back := INF
-		# Cars between the railway and the next crossing (see Train.limit).
-		var queued := 0.0
-		for i in range(1, list.size()):
-			var e = list[i]
-			if not is_instance_valid(e) or not e.moving:
-				continue
-			var fwd: Vector3 = e.transform.basis.z
-			var dsign := signf(fwd.x if horizontal else fwd.z)
-			var half_len: float = e.extent * 0.5
-			var s: float = e.position.dot(fwd)
-			var target: float = s + e.move_speed * delta
-			if not green:
-				var line := _stop_line(s + half_len, dsign)
-				if line < INF and s + half_len + e.move_speed * delta > line:
-					target = minf(target, line - half_len)
-			if leader_back < INF:
-				target = minf(target, leader_back - half_len - 1.5)
-			target = maxf(target, s)
-			if train != null and horizontal:
-				target = train.limit(e.position.z, dsign, s, half_len, target, queued)
-				queued += train.queue_length(dsign, target, half_len)
-			leader_back = target - half_len
-			var p: Vector3 = e.position + fwd * (target - s)
-			var wrapped := false
-			if horizontal and absf(p.x) > half_extent - 2.0 and signf(p.x) == dsign:
-				p.x -= dsign * (half_extent * 2.0 - 4.0)
-				wrapped = true
-			elif not horizontal and absf(p.z) > half_extent - 2.0 and signf(p.z) == dsign:
-				p.z -= dsign * (half_extent * 2.0 - 4.0)
-				wrapped = true
-			# A queue at a closed crossing can reach the map edge: wait there
-			# instead of reappearing inside it.
-			if wrapped and train != null and _lane_tail(list) < p.dot(fwd) + half_len + 1.5:
-				p = e.position
-				wrapped = false
-			e.position = p
-			if wrapped:
-				e.reset_physics_interpolation()
-				leader_back = INF
-				if not wrapped_lanes.has(key):
-					wrapped_lanes.append(key)
-	for key in wrapped_lanes:
-		_sort_lane(key)
-
-
-## Rear end of the last car of a lane, along its driving direction.
-func _lane_tail(list: Array) -> float:
-	var tail := INF
-	for i in range(1, list.size()):
-		var e = list[i]
-		if is_instance_valid(e) and e.moving:
-			tail = minf(tail, e.position.dot(e.transform.basis.z) - e.extent * 0.5)
-	return tail
-
 
 # --- Powerups --------------------------------------------------------------
-
-func _spawn_powerup() -> void:
-	var p := Powerup.new()
-	p.kind = Powerup.random_kind(mode != GameState.Mode.SOLO, mode != GameState.Mode.BATTLE and not attract)
-	world.add_child(p)
-	if mode == GameState.Mode.BATTLE:
-		# The zone gets tiny: spawn inside it, or nobody can ever reach it.
-		var reach := minf(maxf(zone_radius - 10.0, 6.0), bound * 0.85)
-		var a := randf() * TAU
-		var v := Vector2(cos(a), sin(a)) * (randf() * reach)
-		# Prefer a road line, so it is not buried inside a building.
-		var snapped := Vector2(_road_line(v.x), _road_line(v.y))
-		var point := snapped if snapped.length() < zone_radius - 6.0 else v
-		p.position = Vector3(point.x, 1.6, point.y)
-	else:
-		var blocks := _blocks()
-		var road := -half_extent + CityGen.ROAD / 2.0 + randi_range(0, blocks) * CityGen.PITCH
-		var along := randf_range(-bound, bound) * 0.9
-		p.position = Vector3(along, 1.6, road) if randf() < 0.5 else Vector3(road, 1.6, along)
-	if train != null:
-		p.position.x = train.off_track(p.position.x)
-	powerups.append(p)
 
 
 ## Coordinate of the nearest road centre line along one axis.
 func _road_line(v: float) -> float:
 	return roundf((v + half_extent - CityGen.ROAD / 2.0) / CityGen.PITCH) * CityGen.PITCH \
 		- half_extent + CityGen.ROAD / 2.0
-
-
-func _powerup_step(delta: float) -> void:
-	if mode == GameState.Mode.BATTLE:
-		# The zone shrinks: a bonus left outside it can never be picked up, so
-		# take it back and let it respawn inside.
-		for i in range(powerups.size() - 1, -1, -1):
-			var q := powerups[i]
-			if Vector2(q.position.x, q.position.z).length() > zone_radius - 2.0:
-				q.queue_free()
-				powerups.remove_at(i)
-				_powerup_timers.append(POWERUP_RESPAWN * 0.5)
-	for i in range(_powerup_timers.size() - 1, -1, -1):
-		_powerup_timers[i] -= delta
-		if _powerup_timers[i] <= 0.0:
-			_powerup_timers.remove_at(i)
-			_spawn_powerup()
-	for i in range(powerups.size() - 1, -1, -1):
-		var p := powerups[i]
-		for h in holes:
-			if not h.alive or h.is_shifted():
-				continue
-			# Time and Freeze are the player's: bots leave them lying there.
-			if Powerup.is_instant(p.kind) and not _me(h):
-				continue
-			if Vector2(h.position.x - p.position.x, h.position.z - p.position.z).length() < h.radius + 1.0:
-				if Powerup.is_instant(p.kind):
-					h.powerups_taken += 1
-					_apply_instant(p.kind)
-				else:
-					h.give_effect(p.kind, Powerup.DURATIONS[p.kind])
-				if _me(h):
-					hud.notice(tr("PU_TIME_GAIN") % int(Powerup.TIME_BONUS) if p.kind == Powerup.Kind.TIME \
-						else tr(Powerup.NAMES[p.kind]) + "!", 1.5)
-					GameState.vibrate(40)
-					Sfx.play("powerup")
-				p.queue_free()
-				powerups.remove_at(i)
-				_powerup_timers.append(DailyMods.powerup_respawn(POWERUP_RESPAWN, GameState.daily_mod()))
-				break
-
-
-## Time adds seconds to the clock; Freeze stops every bot for a moment.
-func _apply_instant(kind: int) -> void:
-	if kind == Powerup.Kind.TIME:
-		time_left += Powerup.TIME_BONUS
-		_time_bonus += Powerup.TIME_BONUS
-		return
-	for o in holes:
-		if o != player and o.alive and o.controller is BotAI:
-			(o.controller as BotAI).freeze(Powerup.FREEZE_SECONDS)
 
 
 func _start_fall(e: Edible, h: Hole) -> void:
@@ -1120,74 +718,12 @@ func _eat(e: Edible, h: Hole) -> void:
 					eaten_points += e.points
 				_best_item = maxi(_best_item, e.whole_points if debris else e.points)
 		if _me(h):
-			_eat_feedback(e, h, gained)
+			fx.eat_feedback(e, h, gained)
 	e.queue_free()
 
 
 func _me(h: Hole) -> bool:
 	return h == player and not attract
-
-
-## Sound, vibration, shake and the floating "+N" for something the player ate.
-func _eat_feedback(e: Edible, h: Hole, gained: int) -> void:
-	if e.kind == "debris":
-		Sfx.play("gulp", randf_range(0.7, 0.9), -6.0, 70)
-		_debris_gain += gained
-		_debris_gain_timer = 0.4
-		return
-	# Small things sound high, big things low.
-	var big := e.points >= 40
-	_eat_burst(e.position, h.color, e.extent)
-	var pitch := clampf(1.6 - log(float(e.points) + 1.0) * 0.18, 0.55, 1.6) * randf_range(0.93, 1.07)
-	Sfx.play("gulp_big" if big else "gulp", pitch, -4.0 if e.points < 3 else 0.0, 0 if big else 45)
-	# Combo tick: a rising chirp while a streak builds.
-	if h.combo >= 3:
-		Sfx.play("combo", clampf(1.0 + h.combo * 0.035, 1.0, 1.8), -10.0, 120)
-	if _vibrate_cooldown <= 0.0 and e.points >= 5:
-		_vibrate_cooldown = 0.25
-		GameState.vibrate(clampi(10 + e.points / 20, 10, 60))
-	if e.points >= 20:
-		_add_shake(clampf(e.points / 250.0, 0.12, 0.5))
-	if gained >= 5:
-		_popup(h, "+%d" % gained, h.color.lightened(0.5) if gained < 50 else Color("ffd60a"))
-
-
-func _make_popups() -> void:
-	for i in POPUP_POOL:
-		var l := Label3D.new()
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.font_size = 72
-		l.outline_size = 18
-		l.outline_modulate = Color(0, 0, 0, 0.75)
-		var f := UiTheme.font(800)
-		if f:
-			l.font = f
-		l.visible = false
-		l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(l)
-		_popups.append(l)
-
-
-func _popup(h: Hole, text: String, color: Color) -> void:
-	var l := _popups[_popup_next]
-	_popup_next = (_popup_next + 1) % _popups.size()
-	var tw: Tween = l.get_meta("tween") if l.has_meta("tween") else null
-	if tw and tw.is_valid():
-		tw.kill()
-	var spread := h.radius * 0.6 + 0.5
-	l.position = h.position + Vector3(randf_range(-spread, spread), 1.5 + h.radius * 0.5, randf_range(-spread, spread))
-	l.text = text
-	l.pixel_size = 0.008 * (1.0 + h.radius * 0.3)
-	l.modulate = color
-	l.outline_modulate.a = 0.75
-	l.visible = true
-	tw = create_tween().set_parallel()
-	tw.tween_property(l, "position:y", l.position.y + 2.0 + h.radius * 0.6, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.4)
-	tw.tween_property(l, "outline_modulate:a", 0.0, 0.5).set_delay(0.4)
-	tw.chain().tween_callback(func(): l.visible = false)
-	l.set_meta("tween", tw)
 
 
 ## Clock ticks during the last 10 seconds.
@@ -1196,49 +732,6 @@ func _tick_sound() -> void:
 	if s <= 10 and s > 0 and s != _last_tick:
 		_last_tick = s
 		Sfx.play("tick", 1.0 if s > 3 else 1.3)
-
-
-## Pool of one-shot particle bursts, tinted with the eater's colour.
-func _make_bursts() -> void:
-	for i in BURST_POOL:
-		var p := CPUParticles3D.new()
-		p.emitting = false
-		p.one_shot = true
-		p.explosiveness = 1.0
-		p.lifetime = 0.55
-		p.amount = 14
-		p.local_coords = false
-		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		p.emission_sphere_radius = 0.7
-		p.direction = Vector3.UP
-		p.spread = 85.0
-		p.gravity = Vector3(0, -7, 0)
-		p.initial_velocity_min = 2.0
-		p.initial_velocity_max = 4.5
-		p.scale_amount_min = 0.5
-		p.scale_amount_max = 1.1
-		var quad := QuadMesh.new()
-		quad.size = Vector2.ONE * 0.26
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		quad.material = m
-		p.mesh = quad
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(p)
-		_bursts.append(p)
-
-
-func _eat_burst(at: Vector3, color: Color, size: float) -> void:
-	var p := _bursts[_burst_next]
-	_burst_next = (_burst_next + 1) % _bursts.size()
-	p.color = color.lightened(0.3)
-	p.global_position = at + Vector3(0, 0.3, 0)
-	p.amount = GraphicsQuality.particle_count(GameState.graphics, clampi(int(size * 6.0), 8, 18))
-	p.restart()
-	p.emitting = true
 
 
 ## Scales the visible meshes of a falling object (colliders stay untouched).
@@ -1251,9 +744,9 @@ func _scale_meshes(e: Edible, k: float) -> void:
 
 
 func _rebin() -> void:
-	for e in movers.keys():
+	for e in traffic.movers.keys():
 		if not is_instance_valid(e):
-			movers.erase(e)
+			traffic.movers.erase(e)
 			continue
 		var mc := _cell_of(e.position)
 		if mc != e.cell:
@@ -1291,69 +784,6 @@ func _rebin() -> void:
 
 # --- Shift lesson ----------------------------------------------------------
 
-const TUT_DELAY := 12.0
-const TUT_SLOWMO := 0.35
-const TUT_SLOWMO_TIME := 6.0
-
-
-## First match only: after a while a hole bigger than the player appears close
-## by and the game slows down until the player presses SHIFT, then asks them
-## to dive into it.
-func _tutorial_step(delta: float) -> void:
-	_tut_time += delta
-	if _tut == 1:
-		if _tut_time < TUT_DELAY or not player.alive or not player.shift_ready() \
-				or Engine.time_scale != 1.0 or get_tree().paused:
-			return
-		_tut_target = _tutorial_target()
-		if _tut_target == null:
-			_end_tutorial()
-			return
-		_tut = 2
-		hud.notice(tr("TUT_BIG"), 3.0)
-		hud.show_shift_hint(tr("TUT_DIVE"))
-		Engine.time_scale = TUT_SLOWMO
-		# Real-time timer that stops with the pause menu: gives up if the player
-		# ignores the button.
-		get_tree().create_timer(TUT_SLOWMO_TIME, false, false, true).timeout.connect(func():
-			if _tut == 2:
-				_end_tutorial())
-	elif not is_instance_valid(_tut_target) or not _tut_target.alive or not player.alive \
-			or (_tut == 3 and not player.is_shifted()):
-		_end_tutorial()
-
-
-## Every way the lesson ends: gives back the clock and takes the hint down.
-func _end_tutorial() -> void:
-	if _tut == 2:
-		Engine.time_scale = 1.0
-	_tut = 4
-	hud.hide_shift_hint()
-
-
-## A bot made bigger than the player and parked a short way off, held still.
-func _tutorial_target() -> Hole:
-	var best: Hole = null
-	var best_d := INF
-	for h in holes:
-		if h != player and h.alive and h.controller is BotAI:
-			var d := h.position.distance_to(player.position)
-			if d < best_d:
-				best = h
-				best_d = d
-	if best == null:
-		return null
-	best.set_points(maxi(best.points, HoleRules.points_for_level(mini(player.level + 3, HoleRules.MAX_LEVEL))))
-	best.snap_radius()
-	var dir := Vector3(0, 0, -1)
-	var p := clamp_to_play_area(player.position + dir * (best.radius + 9.0))
-	if p.distance_to(player.position) < 6.0:
-		p = clamp_to_play_area(player.position - dir * (best.radius + 9.0))
-	best.position = p
-	best.reset_physics_interpolation()
-	(best.controller as BotAI).freeze(TUT_SLOWMO_TIME + HoleRules.SHIFT_COOLDOWN)
-	return best
-
 
 # --- Shift -----------------------------------------------------------------
 
@@ -1369,17 +799,17 @@ func _player_shift() -> void:
 	if not running or attract or get_tree().paused or not player.start_shift():
 		return
 	# Shift found before the lesson began: no lesson (unless `--tutorial` forces it).
-	if _tut == 1 and not OS.get_cmdline_user_args().has("--tutorial"):
-		_end_tutorial()
-	if _tut == 2:
-		_tut = 3
+	if lesson.stage == 1 and not OS.get_cmdline_user_args().has("--tutorial"):
+		lesson.end()
+	if lesson.stage == 2:
+		lesson.stage = 3
 		Engine.time_scale = 1.0
 		hud.notice(tr("TUT_DIVE2"), 3.0)
 	else:
 		hud.notice(tr("SHIFT_ACTIVE"), 1.2)
 	hud.flash(Powerup.COLORS[Powerup.Kind.SHIFT])
 	GameState.vibrate(60)
-	_add_shake(0.3)
+	fx.add_shake(0.3)
 	Sfx.play("shift")
 	_shift_fx(player)
 	if _hint_shown:
@@ -1436,83 +866,19 @@ func _shift_blast(victim: Hole) -> void:
 	if attract:
 		return
 	var reach := HoleRules.blast_reach(victim.radius)
-	_ring(victim.position, victim.radius + 0.5, reach, Powerup.COLORS[Powerup.Kind.SHIFT])
+	fx.ring(victim.position, victim.radius + 0.5, reach, Powerup.COLORS[Powerup.Kind.SHIFT])
 	demolition.blast(victim.position, reach)
 	if victim.position.distance_to(player.position) < 45.0 + player.radius * 4.0:
 		Sfx.play("boom", randf_range(0.85, 1.0), -2.0, 300)
-		_add_shake(0.5)
+		fx.add_shake(0.5)
 
 
 ## A ring that runs out over the ground from the hole.
 func _shift_wave(h: Hole) -> void:
-	_ring(h.position, h.radius + 0.5, h.radius + 0.5 + SHIFT_FREEZE_REACH, Powerup.COLORS[Powerup.Kind.SHIFT])
-
-
-func _ring(at: Vector3, r0: float, r1: float, color: Color) -> void:
-	if _ring_mesh == null:
-		_ring_mesh = TorusMesh.new()
-		_ring_mesh.inner_radius = 0.9
-		_ring_mesh.outer_radius = 1.0
-		_ring_mesh.rings = 48
-		_ring_mesh.ring_segments = 4
-	var torus := _ring_mesh
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.no_depth_test = true
-	mat.albedo_color = Color(color, 0.9)
-	var wave := MeshInstance3D.new()
-	wave.mesh = torus
-	wave.material_override = mat
-	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wave.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(wave)
-	wave.position = at + Vector3(0, 0.2, 0)
-	wave.scale = Vector3(r0, 0.3, r0)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(wave, "scale", Vector3(r1, 0.3, r1), 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(wave.queue_free)
+	fx.ring(h.position, h.radius + 0.5, h.radius + 0.5 + SHIFT_FREEZE_REACH, Powerup.COLORS[Powerup.Kind.SHIFT])
 
 
 # --- Leader crown ----------------------------------------------------------
-
-func _crown_step() -> void:
-	if _leader != null and not _leader.alive:
-		_set_leader(null)
-	if GameState.match_time() + _time_bonus - time_left < HoleRules.CROWN_MIN_TIME:
-		return
-	var top: Hole = null
-	for h in holes:
-		if h.alive and (top == null or h.points > top.points):
-			top = h
-	if top != null and top != _leader \
-			and HoleRules.takes_crown(top.points, _leader.points if _leader else 0):
-		_set_leader(top)
-	_crown_notices()
-
-
-func _set_leader(h: Hole) -> void:
-	if _leader:
-		_leader.set_crown(false)
-	_leader = h
-	_crown_taken = h == player
-	if h:
-		h.set_crown(true)
-
-
-## Never over another notice or the Shift lesson.
-func _crown_notices() -> void:
-	if _leader == null or not player.alive or _tut == 2 or _tut == 3 or hud.notice_busy():
-		return
-	if _crown_taken:
-		_crown_taken = false
-		hud.notice(tr("CROWN_YOURS"), 2.0)
-	elif _crown_hint and _leader != player:
-		_crown_hint = false
-		hud.notice(tr("CROWN_HINT"), 3.0)
-		if not GameState.autoplay:
-			Save.set_setting("crown_hint_seen", true)
 
 
 # --- Holes vs holes --------------------------------------------------------
@@ -1540,7 +906,7 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 		a.holes_eaten_shifted += 1
 	var base := maxi(5, b.points / 2)
 	# Bounty: only the player, only for the crowned hole.
-	var crowned := a == player and b == _leader
+	var crowned := a == player and b == crown.leader
 	var bounty := HoleRules.bounty(a.points, b.points) if crowned else 0
 	a.add_points(base)
 	# Swap chain: the player's shift kills in quick succession pay extra.
@@ -1554,8 +920,8 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 			a.add_points(chain_bonus)
 			hud.feed(tr("FEED_CHAIN") % _shift_chain, a.color)
 	b.set_alive(false)
-	if b == _leader:
-		_set_leader(null)
+	if b == crown.leader:
+		crown.set_leader(null)
 	if crowned:
 		a.leaders_eaten += 1
 	if bounty > 0:
@@ -1563,8 +929,8 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 		hud.feed(tr("FEED_BOUNTY") % a.hole_name, Hole.CROWN_COLOR)
 	if shifted:
 		_shift_blast(b)
-		if a == player and b == _tut_target and _tut == 3:
-			_end_tutorial()
+		if a == player and b == lesson.target and lesson.stage == 3:
+			lesson.end()
 			hud.notice(tr("TUT_DONE"), 3.0)
 	hud.feed(tr("FEED_SHIFT" if shifted else "FEED_EAT") % [a.hole_name, b.hole_name], a.color)
 	if shifted and a == player and mode == GameState.Mode.CLASSIC and b.controller is BotAI:
@@ -1575,22 +941,22 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 		hud.notice(tr("SHIFT_EAT" if shifted else "ATE_HOLE") % b.hole_name, 1.5)
 		GameState.vibrate(80)
 		Sfx.play("eat_hole")
-		_add_shake(0.6)
-		_popup(a, "+%d" % base, Color("80ed99"))
+		fx.add_shake(0.6)
+		fx.popup(a, "+%d" % base, Color("80ed99"))
 		if chain_bonus > 0:
-			_popup(a, "+%d" % chain_bonus, Powerup.COLORS[Powerup.Kind.SHIFT])
+			fx.popup(a, "+%d" % chain_bonus, Powerup.COLORS[Powerup.Kind.SHIFT])
 		if shifted:
 			_shift_kill_slowmo()
 		if bounty > 0:
 			hud.notice(tr("BOUNTY") % bounty, 2.0)
-			_popup(a, "+%d" % bounty, Hole.CROWN_COLOR)
+			fx.popup(a, "+%d" % bounty, Hole.CROWN_COLOR)
 			Sfx.play("bounty")
 	if _me(b):
 		# The player is gone: the chain is broken.
 		_shift_chain = 0
 		Sfx.play("eaten")
 		GameState.vibrate(200)
-		_add_shake(0.8)
+		fx.add_shake(0.8)
 	if mode == GameState.Mode.CLASSIC:
 		b.respawn_timer = RESPAWN_TIME
 		b.set_points(b.points / 2)
@@ -1706,7 +1072,7 @@ func find_food(me: Hole, reach: float, prefer_breakables := false) -> Variant:
 	reach = minf(reach, 45.0)
 	var best: Variant = null
 	var best_score := 0.0
-	for p in powerups:
+	for p in field.powerups:
 		var pd := Vector2(p.position.x - me.position.x, p.position.z - me.position.z).length()
 		if pd < reach and not Powerup.is_instant(p.kind) and not me.has_effect(p.kind) and _food_in_play(p.position):
 			var ps := 80.0 / (pd + 4.0) * (1.3 if p.kind == Powerup.Kind.SHIELD else 1.0)
@@ -1806,35 +1172,13 @@ func _update_hud() -> void:
 		var h := rank[i]
 		if i < 4 or h == player:
 			rows.append({"place": i + 1, "name": h.hole_name, "points": h.points, "color": h.color, "me": h == player,
-				"crown": h == _leader})
+				"crown": h == crown.leader})
 	hud.set_board(rows)
 
 
 func _percent() -> float:
 	# By value, not by item count: a skyscraper is worth more than a pedestrian.
 	return minf(100.0, 100.0 * eaten_points / maxf(total_points, 1))
-
-
-## Highlights of the match for the results screen: the biggest single item,
-## the longest combo and swap chain (each only when worth mentioning).
-func _append_highlights(lines: Array) -> void:
-	if _best_item > 0:
-		lines.append(tr("BEST_ITEM") % _best_item)
-	if player.best_combo >= 2:
-		lines.append(tr("BEST_COMBO") % player.best_combo)
-	if _shift_chain_max >= 2:
-		lines.append(tr("BEST_CHAIN") % _shift_chain_max)
-	if player.leaders_eaten > 0:
-		lines.append(tr("LEADERS_EATEN") % player.leaders_eaten)
-
-
-## Shift summary for the results screen (holes eaten in Shift needs rivals,
-## but the used-Shifts line is useful in Solo and the Daily too).
-func _append_shift_stats(lines: Array) -> void:
-	if player.shifts_used > 0:
-		lines.append(tr("SHIFT_USED") % player.shifts_used)
-		if player.holes_eaten_shifted > 0:
-			lines.append(tr("SHIFT_KILLS") % player.holes_eaten_shifted)
 
 
 # --- End of match ----------------------------------------------------------
@@ -1846,127 +1190,4 @@ func _check_end() -> void:
 	if mode == GameState.Mode.BATTLE:
 		over = over or not player.alive or _alive_count() <= 1
 	if over:
-		_finish()
-
-
-func _finish() -> void:
-	Engine.time_scale = 1.0
-	running = false
-	for h in holes:
-		h.move_dir = Vector2.ZERO
-	_update_hud()
-	# Smoke runs must not touch the player's records; --save-run is for testing them.
-	var save := not GameState.autoplay or "--save-run" in OS.get_cmdline_user_args()
-	var stats_before := Skins.current_stats()
-	var ach_before := Achievements.current_stats()
-	var key := GameState.record_key()
-	var lines := []
-	var title := tr("TIME_UP")
-	var record := false
-	match mode:
-		GameState.Mode.SOLO:
-			var pct := snappedf(_percent(), 0.1)
-			if GameState.daily:
-				title = tr("DAILY_DONE")
-			lines.append(tr("CITY_EATEN") % pct)
-			if GameState.daily_mod() != DailyMods.Kind.NONE:
-				lines.append(tr("DAILY_TWIST") % tr(DailyMods.NAMES[GameState.daily_mod()]))
-			lines.append(SoloGoals.progress_line(pct))
-			lines.append(tr("POINTS") % player.points)
-			_append_shift_stats(lines)
-			if save:
-				record = Save.submit_record(key, pct)
-				if GameState.daily:
-					if DailyMods.counts_for_solo(GameState.daily_mod()):
-						Save.submit_record("solo", pct)
-					var next := DailyDate.streak_after(int(Save.get_setting("daily_last", 0)),
-						int(Save.get_setting("daily_streak", 1)), GameState.daily_seed(), GameState.today())
-					if not next.is_empty():
-						Save.set_setting("daily_streak", next.streak)
-						Save.set_setting("daily_last", next.last)
-						Save.submit_record("best_daily_streak", next.streak)
-					if player.shifts_used > 0:
-						Save.add_counter(GameState.daily_shifts_key(), player.shifts_used)
-		GameState.Mode.CLASSIC:
-			var place := _ranking().find(player) + 1
-			title = tr("YOU_WIN") if place == 1 else tr("PLACE") % place
-			lines.append(tr("POINTS") % player.points)
-			_append_shift_stats(lines)
-			if save:
-				record = Save.submit_record(key, player.points)
-		GameState.Mode.BATTLE:
-			var place := 1
-			if player.alive:
-				for h in holes:
-					if h != player and h.alive and h.points > player.points:
-						place += 1
-			else:
-				# An eliminated player never wins, even if the last rival fell in the same tick.
-				place = maxi(_alive_count() + 1, 2)
-			title = tr("YOU_WIN") if place == 1 else tr("PLACE") % place
-			lines.append(tr("POINTS") % player.points)
-			_append_shift_stats(lines)
-			if save:
-				if place == 1:
-					Save.add_counter("battle_wins")
-				record = Save.submit_record(key, player.points)
-	if record:
-		lines.append(tr("NEW_RECORD"))
-	lines.append(tr("EATEN_COUNT") % eaten_count)
-	_append_highlights(lines)
-	if save:
-		Save.add_counter("total_eaten", eaten_count)
-		Save.add_counter("matches")
-		Save.add_counter("matches_" + GameState.mode_key())
-		Save.add_counter("time_played", maxi(1, int(round(GameState.match_time() + _time_bonus - time_left))))
-		if player.holes_eaten_shifted > 0:
-			Save.add_counter("shift_kills", player.holes_eaten_shifted)
-		if player.leaders_eaten > 0:
-			Save.add_counter("leaders_eaten", player.leaders_eaten)
-		var missions := DailyMissions.for_seed(GameState.daily_seed())
-		var done_before := GameState.missions_mask()
-		var match_stats := {"eaten": eaten_count, "combo": player.best_combo,
-			"shift_kills": player.holes_eaten_shifted, "powerups": player.powerups_taken,
-			"points": player.points, "shifts": player.shifts_used, "leaders": player.leaders_eaten}
-		var done_now := done_before | DailyMissions.met_mask(missions, match_stats)
-		# A newer day's mask is already stored: this late result leaves it alone.
-		if DailyDate.is_superseded(int(Save.get_setting("missions_day", 0)), GameState.daily_seed(), GameState.today()):
-			done_now = done_before
-		var fresh := DailyMissions.newly_done(done_before, done_now)
-		if fresh != 0:
-			Save.set_setting("missions_day", GameState.daily_seed())
-			Save.set_setting("missions_mask", done_now)
-			for i in missions.size():
-				if DailyMissions.is_done(fresh, i):
-					Save.add_counter("missions_done")
-					lines.append(tr("MISSION_DONE") % (tr(missions[i].text) % missions[i].need))
-		lines.append_array(GameState.submit_weekly(match_stats))
-		var before := Skins.unlocked_set(stats_before)
-		for i in Skins.unlocked_set(Skins.current_stats()):
-			if not before.has(i):
-				lines.append(tr("NEW_SKIN") % tr(Skins.get_skin(i).name))
-		for i in Achievements.new_set(ach_before, Achievements.current_stats()):
-			var ach_name := Achievements.name_of(i)
-			lines.append(tr("NEW_ACHIEVEMENT") % ach_name)
-			GameState.pending_achievements.append(ach_name)
-	if not GameState.daily:
-		lines.append(tr("MAP_SEED") % GameState.map_seed)
-	Sfx.music("")
-	Sfx.play("end")
-	var letter := ShareCode.letter_for(GameState.mode_key(), GameState.daily)
-	var shared_score := int(round(snappedf(_percent(), 0.1) * 10.0)) if mode == GameState.Mode.SOLO else player.points
-	var code := ShareCode.encode(letter, GameState.map_seed, shared_score)
-	var share_text := tr("SHARE_MESSAGE") % [ShareCode.score_text(letter, shared_score), code]
-	hud.show_results(title, lines, share_text)
-	var all_powerups := 0
-	var bot_shifts := 0
-	for h in holes:
-		all_powerups += h.powerups_taken
-		if h != player:
-			bot_shifts += h.shifts_used
-	print("MATCH_END mode=%s points=%d eaten=%d/%d city=%.1f%% items=%d value=%d/%d level=%d powerups=%d/%d movers_left=%d flung=%d best_item=%d fractured=%d debris_peak=%d frame_ms=%.2f shifts=%d shift_eats=%d chain_max=%d bot_shifts=%d" % [key,
-		player.points, eaten_count, total_count, _percent(), eaten_count, eaten_points, total_points, player.level, player.powerups_taken, all_powerups, movers.size(),
-		_flung.size(), _best_item, demolition.fractured, demolition.debris_peak, _frame_ms_sum / maxf(_frames, 1),
-		player.shifts_used, player.holes_eaten_shifted, _shift_chain_max, bot_shifts])
-	if GameState.autoplay:
-		get_tree().quit()
+		results.finish()

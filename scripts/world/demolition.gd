@@ -267,7 +267,7 @@ func _spawn(e: Edible, frozen: bool) -> Array[Edible]:
 func _remove(e: Edible) -> void:
 	game._grid_remove(e)
 	game.awake.erase(e)
-	game.movers.erase(e)
+	game.traffic.movers.erase(e)
 	e.queue_free()
 
 
@@ -419,7 +419,7 @@ func release(d: Edible) -> void:
 			_puff(d.position, d.extent * 1.5, 12)
 			if _visible(d.position):
 				Sfx.play("crumble", randf_range(1.2, 1.5), -6.0, 200)
-				game._add_shake(0.08)
+				game.fx.add_shake(0.08)
 
 
 func forget(d: Edible) -> void:
@@ -565,7 +565,7 @@ func _feedback(origin: Vector3, size: Vector3, points: int, h: Hole, strength: f
 	if strength >= 1.0:
 		# A whole building going down gets a low thud under the crumble.
 		Sfx.play("boom", randf_range(0.9, 1.05), -5.0, 400)
-	game._add_shake(clampf(points / 200.0, 0.2, 0.7) * strength)
+	game.fx.add_shake(clampf(points / 200.0, 0.2, 0.7) * strength)
 	if strength >= 1.0 and points >= 40:
 		GameState.vibrate(clampi(20 + points / 20, 20, 80))
 
