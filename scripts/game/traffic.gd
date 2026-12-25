@@ -103,6 +103,8 @@ func step(delta: float) -> void:
 			if game.train != null and horizontal:
 				target = game.train.limit(e.position.z, dsign, s, half_len, target, queued)
 				queued += game.train.queue_length(dsign, target, half_len)
+			if not game.events.blockers.is_empty():
+				target = game.events.limit(e, fwd, s, target)
 			leader_back = target - half_len
 			var p: Vector3 = e.position + fwd * (target - s)
 			var wrapped := false
