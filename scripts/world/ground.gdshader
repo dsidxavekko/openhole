@@ -27,6 +27,10 @@ uniform bool has_rail = false;
 uniform highp float rail_x = 0.0;
 uniform highp vec4 platform = vec4(0.0);  // x0, z0, x1, z1
 
+// Port theme: everything east of the quay wall is water.
+uniform bool has_water = false;
+uniform highp float water_x = 0.0;
+
 // Battle zone: x, z, radius; radius <= 0 disables it.
 uniform vec3 zone = vec3(0.0, 0.0, 0.0);
 
@@ -55,6 +59,28 @@ float vnoise(highp vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
 		mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// The quay edge with its hazard stripes, then still water (no animation).
+vec3 water_color(highp vec2 p, highp vec2 w, vec3 col) {
+	highp float d = p.x - water_x;
+	float stripe = step(fract((p.x + p.y) * 0.7), 0.5);
+	stripe = mix(stripe, 0.5, smoothstep(0.2, 0.5, max(w.x, w.y)));
+	col = mix(col, mix(vec3(0.02), vec3(0.8, 0.55, 0.05), stripe), band(d, -0.9, 0.0, w.x));
+	if (d < -w.x) {
+		return col;
+	}
+	vec3 sea = vec3(0.022, 0.16, 0.25);
+	if (!simple_ground) {
+		sea *= 0.85 + 0.3 * vnoise(p * vec2(0.12, 0.2));
+		// Short wave crests.
+		float crest = smoothstep(0.66, 0.8, vnoise(p * vec2(0.45, 1.6) + 17.0));
+		sea += vec3(0.05, 0.11, 0.14) * crest;
+	}
+	// Shadow and foam along the wall.
+	sea *= 0.55 + 0.45 * smoothstep(0.0, 1.8, d);
+	sea = mix(sea, vec3(0.5, 0.65, 0.7), band(d, 0.0, 0.18, w.x) * 0.6);
+	return mix(col, sea, smoothstep(-w.x, w.x, d));
 }
 
 // Ballast, sleepers, rails and the platform. Where a cross street passes
@@ -151,7 +177,11 @@ vec3 city_color(highp vec2 p) {
 	}
 	float outside = max(smoothstep(half_extent - w.x, half_extent + w.x, abs(p.x)),
 		smoothstep(half_extent - w.y, half_extent + w.y, abs(p.y)));
-	return mix(col, outside_color, outside);
+	col = mix(col, outside_color, outside);
+	if (has_water) {
+		col = water_color(p, w, col);
+	}
+	return col;
 }
 
 vec3 hsv_rgb(float h) {

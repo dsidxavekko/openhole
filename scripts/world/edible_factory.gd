@@ -19,6 +19,7 @@ var _train_mat: StandardMaterial3D
 var _box := BoxMesh.new()
 var _cyl := CylinderMesh.new()
 var _sphere := SphereMesh.new()
+var _port := PortMeshes.new()
 
 
 func _init() -> void:
@@ -68,6 +69,8 @@ func _part(body: Node3D, mesh: Mesh, scale: Vector3, offset: Vector3, color: Col
 
 func build(spec: Dictionary) -> Edible:
 	var kind: String = spec.k
+	if PortMeshes.KINDS.has(kind):
+		return _port.build(self, spec)
 	var s: Vector3 = spec.s
 	var e := Edible.new()
 	e.kind = kind
@@ -112,7 +115,7 @@ func _tint(kind: String, c: Color) -> Color:
 	match kind:
 		"building", "skyscraper", "house":
 			return c
-		"car", "bus":
+		"car", "bus", "truck":
 			return _palette.car_tint
 		"person":
 			return _palette.person_tint

@@ -34,6 +34,8 @@ func spawn() -> void:
 		p.position = Vector3(along, 1.6, road) if randf() < 0.5 else Vector3(road, 1.6, along)
 	if game.train != null:
 		p.position.x = game.train.off_track(p.position.x)
+	# Keep bonuses on dry land (Port).
+	p.position.x = minf(p.position.x, game.port_edge - 2.0)
 	powerups.append(p)
 
 

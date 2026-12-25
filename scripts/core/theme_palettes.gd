@@ -90,6 +90,23 @@ const RAILWAY := {
 }
 
 
+## Port: corrugated reds, slate blues and concrete greys under a sea light.
+const BUILDING_PORT := [Color("b5533c"), Color("8f9ba6"), Color("5f7f99"), Color("c9763f"),
+	Color("a7adb3"), Color("7a4a3a"), Color("6d8a80"), Color("d8d2c4")]
+const PORT := {
+	"building": BUILDING_PORT,
+	"house": HOUSE_STOCK,
+	"car": CAR_CITY,
+	"shirt": SHIRT_CITY,
+	"car_tint": Color(0.93, 0.96, 1.0),
+	"person_tint": Color(1.0, 0.86, 0.62),
+	"prop_tint": Color(0.93, 0.95, 0.97),
+	"hydrant": Color("d62828"),
+	"trash": Color("3a5a40"),
+	"mailbox": Color("1d4ed8"),
+}
+
+
 ## `theme` is a GameState.MapTheme value (kept as int so core stays autoload-free).
 static func for_theme(theme: int) -> Dictionary:
 	match theme:
@@ -98,6 +115,7 @@ static func for_theme(theme: int) -> Dictionary:
 		3: return MEXICO
 		4: return WINTER
 		5: return RAILWAY
+		6: return PORT
 		_: return CITY
 
 

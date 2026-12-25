@@ -24,6 +24,7 @@ const MODELS := {
 	"car": ["cars/sedan", "cars/sedan-sports", "cars/hatchback-sports", "cars/suv",
 		"cars/suv-luxury", "cars/taxi", "cars/police", "cars/van", "cars/truck"],
 	"bus": ["cars/delivery", "cars/garbage-truck", "cars/firetruck", "cars/ambulance"],
+	"truck": ["cars/truck", "cars/delivery", "cars/garbage-truck"],
 	"person": ["chars/character-female-a", "chars/character-female-b", "chars/character-female-c",
 		"chars/character-female-d", "chars/character-female-e", "chars/character-female-f",
 		"chars/character-male-a", "chars/character-male-b", "chars/character-male-c",

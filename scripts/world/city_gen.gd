@@ -59,7 +59,7 @@ static func generate(seed_value: int, blocks: int, theme: int) -> Array:
 	var out: Array = []
 	var half := map_extent(blocks) / 2.0
 	# The railway is the city with one road turned into a track.
-	var layout := 0 if theme == TrainRules.THEME else theme
+	var layout := 0 if theme == TrainRules.THEME or theme == PortRules.THEME else theme
 	for bi in blocks:
 		for bj in blocks:
 			var bx := -half + ROAD + bi * PITCH
@@ -79,6 +79,8 @@ static func generate(seed_value: int, blocks: int, theme: int) -> Array:
 	_roads(rng, out, blocks, half, pal)
 	if theme == TrainRules.THEME:
 		return TrainRules.apply_layout(out, seed_value, blocks)
+	if theme == PortRules.THEME:
+		return PortRules.apply_layout(out, seed_value, blocks)
 	return out
 
 

@@ -847,6 +847,7 @@ func _init() -> void:
 	_check(weekly_skins == 2 and Skins.get_skin(Skins.count() - 1).name == "SKIN_EMERALD", "weekly skins are appended last")
 
 	_test_ghost()
+	_test_port()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -911,3 +912,72 @@ func _ghost_of(key: String, percent: float) -> GhostRun:
 	run.record(0.5, 0.0, 0.0, 1.0, 0.0)
 	run.finish(1.0, 1.0, 1.0, 1.0, percent)
 	return run
+
+
+func _footprint_of(sp: Dictionary) -> Rect2:
+	var c := absf(cos(sp.r))
+	var n := absf(sin(sp.r))
+	var size := Vector2(c * sp.s.x + n * sp.s.z, n * sp.s.x + c * sp.s.z)
+	return Rect2(Vector2(sp.p.x, sp.p.z) - size / 2.0, size)
+
+
+func _test_port() -> void:
+	print("Port")
+	var port := CityGen.generate(42, 6, PortRules.THEME)
+	_check(_hash(port) == 2443636890, "port seed 42 layout is pinned (%d)" % _hash(port))
+	_check(_hash(port) == _hash(CityGen.generate(42, 6, PortRules.THEME))
+		and _hash(port) != _hash(CityGen.generate(43, 6, PortRules.THEME)), "port is deterministic per seed")
+	_check(_hash(CityGen.generate(42, 5, 0)) == 3394065743, "building the port leaves the city alone")
+	for blocks in [2, 5, 6]:
+		var specs := CityGen.generate(42, blocks, PortRules.THEME)
+		var edge := PortRules.water_x(blocks)
+		var half := CityGen.map_extent(blocks) / 2.0
+		var wet := 0
+		var ships := 0
+		var bad_ships := 0
+		var too_big := 0
+		var loose := 0
+		var overlaps := 0
+		var at := {}
+		var cargo: Array = []
+		for sp in specs:
+			var rect := _footprint_of(sp)
+			if sp.k == "ship":
+				ships += 1
+				if rect.position.x < edge or rect.end.x > half:
+					bad_ships += 1
+			elif rect.end.x > edge:
+				# Only the quay cranes reach out over the water, high above it.
+				if not (sp.k == "crane_beam" and sp.p.y > PortRules.SHIPS.freighter.y):
+					wet += 1
+			if not HoleRules.fits(HoleRules.fit_size(maxf(sp.s.x, sp.s.z), sp.s.y), HoleRules.radius_for_level(11)) \
+					and sp.k != "building":
+				too_big += 1
+			for base: Vector3 in sp.get("on", []):
+				if not at.has(base) or absf(base.y + at[base].s.y - sp.p.y) > 0.001:
+					loose += 1
+			if sp.has("base"):
+				at[sp.p] = sp
+			if sp.k == "container":
+				for other in cargo:
+					if absf(other.p.y - sp.p.y) < 0.1 and other.p != sp.p \
+							and _footprint_of(other).grow(-0.05).intersects(rect):
+						overlaps += 1
+				cargo.append(sp)
+		var city := CityGen.generate(42, blocks, 0)
+		_check(wet == 0, "nothing but ships is in the water with %d blocks (%d)" % [blocks, wet])
+		_check(ships >= blocks and bad_ships == 0, "ships are moored inside the map with %d blocks" % blocks)
+		_check(too_big == 0, "every port object fits a level 11 hole with %d blocks" % blocks)
+		_check(loose == 0, "stacked things rest exactly on their holders with %d blocks (%d)" % [blocks, loose])
+		_check(overlaps == 0, "containers do not overlap with %d blocks (%d)" % [blocks, overlaps])
+		_check(specs.size() > city.size() * 0.7 and specs.size() < city.size() * 1.5,
+			"port object count is near the city's with %d blocks (%d / %d)" % [blocks, specs.size(), city.size()])
+		var movers_wet := specs.filter(func(sp) -> bool: return sp.get("m", false) and sp.p.x > edge - 2.0)
+		_check(movers_wet.is_empty(), "no car starts in the water with %d blocks" % blocks)
+	var low := Edible.new()
+	var high := Edible.new()
+	_check(not PortStacks.link(high, [Vector3.ZERO], {}), "nothing stacks on a missing holder")
+	_check(PortStacks.link(high, [Vector3.ZERO], {Vector3.ZERO: low}) and low.supports == [high]
+		and high.supporters == 1 and not high.grounded, "a stacked thing hangs on its holder")
+	low.free()
+	high.free()
