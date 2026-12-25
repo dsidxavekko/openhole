@@ -87,6 +87,7 @@ var ghost := GhostReplay.new(self)
 var events := MatchEvents.new(self)
 var team := TeamPlay.new(self)
 var goal := ChallengeGoal.new(self)
+var perk := MatchPerk.new(self)
 
 
 func _ready() -> void:
@@ -129,6 +130,7 @@ func _ready() -> void:
 	if mod == DailyMods.Kind.HEAD_START:
 		player.set_points(HoleRules.points_for_level(DailyMods.start_level(mod)))
 		player.snap_radius()
+	perk.apply()
 	hud = Hud.new()
 	add_child(hud)
 	hud.play_again.connect(func():
@@ -141,6 +143,7 @@ func _ready() -> void:
 	hud.pause_pressed.connect(pause)
 	_update_hud()
 	ghost.start()
+	perk.announce()
 	if mod != DailyMods.Kind.NONE:
 		hud.notice(tr(DailyMods.NAMES[mod]) + ": " + tr(DailyMods.DESCS[mod]), 4.0)
 	# `--tutorial` forces the lesson (dev/smoke) even if it was already seen.
@@ -476,7 +479,7 @@ func _process(delta: float) -> void:
 	if running:
 		_update_pointers()
 		hud.set_shift(player.shift_ready(), player.shift_cooldown, player.is_shifted(),
-			player.effects.get(Powerup.Kind.SHIFT, 0.0))
+			player.effects.get(Powerup.Kind.SHIFT, 0.0), player.shift_duration())
 		_performance_hint(delta)
 	_hud_timer -= delta
 	if _hud_timer <= 0.0 and running:
@@ -939,7 +942,7 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 	if shifted and a == player:
 		_shift_chain += 1
 		_shift_chain_max = maxi(_shift_chain_max, _shift_chain)
-		_shift_chain_timer = HoleRules.SHIFT_CHAIN_WINDOW
+		_shift_chain_timer = perk.chain_window()
 		chain_bonus = HoleRules.chain_bonus(base, _shift_chain)
 		if chain_bonus > 0:
 			a.add_points(chain_bonus)

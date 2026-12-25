@@ -92,16 +92,17 @@ func finish() -> void:
 			lines.append(tr("POINTS") % game.player.points)
 			_append_shift_stats(lines)
 			if records:
-				if place == 1:
+				if place == 1 and Perks.counts_for_wins(game.perk.id):
 					Save.add_counter("battle_wins")
 				record = Save.submit_record(key, game.player.points)
 		GameState.Mode.TEAM:
-			title = game.team.finish(lines, save)
+			title = game.team.finish(lines, save and Perks.counts_for_wins(game.perk.id))
 			_append_shift_stats(lines)
 			if save:
 				record = Save.submit_record(key, game.player.points)
 	if record:
 		lines.append(tr("NEW_RECORD"))
+	game.perk.append_result(lines)
 	lines.append(tr("EATEN_COUNT") % game.eaten_count)
 	_append_highlights(lines)
 	if save:
@@ -148,7 +149,10 @@ func finish() -> void:
 	var shared_score := ShareCode.score_of(game.mode == GameState.Mode.SOLO, game._percent(), game.player.points)
 	var code := ShareCode.encode(letter, GameState.map_seed, shared_score, GameState.match_theme(),
 		GameState.difficulty, game.holes.size() - 1 if letter == "T" else GameState.bot_count)
-	var share_text := tr("SHARE_MESSAGE") % [ShareCode.score_text(letter, shared_score), code]
+	# A friend plays a code without perks, so a score made with one is not a fair goal.
+	var share_text := ""
+	if game.perk.id == Perks.NONE:
+		share_text = tr("SHARE_MESSAGE") % [ShareCode.score_text(letter, shared_score), code]
 	# A random Solo map would never come back for the ghost: offer this one again.
 	if game.mode == GameState.Mode.SOLO and not GameState.daily and GameState.random_seed:
 		game.hud.on_same_map = func():

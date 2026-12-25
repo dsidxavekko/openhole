@@ -305,7 +305,7 @@ func set_zone(seconds: float) -> void:
 
 
 ## ready: can press now; cooldown_left: seconds until ready; active: shifted, active_left: seconds left.
-func set_shift(ready: bool, cooldown_left: float, active: bool, active_left: float) -> void:
+func set_shift(ready: bool, cooldown_left: float, active: bool, active_left: float, duration: float) -> void:
 	# Never disabled: a disabled button drops the finger release, and the next tap
 	# is lost. Game refuses the press; only the pressed look is removed here.
 	if ready != _shift_was_ready:
@@ -313,7 +313,7 @@ func set_shift(ready: bool, cooldown_left: float, active: bool, active_left: flo
 		shift_button.add_theme_stylebox_override("pressed", pressed)
 		shift_button.add_theme_stylebox_override("hover_pressed", pressed)
 	if active:
-		_shift_fill.value = active_left / Powerup.DURATIONS[Powerup.Kind.SHIFT]
+		_shift_fill.value = active_left / duration
 		_shift_fill.active = true
 		_shift_label.text = tr("PU_SHIFT").to_upper()
 		_shift_banner.text = "%s  %.1f" % [tr("PU_SHIFT").to_upper(), active_left]

@@ -245,3 +245,13 @@ CHALLENGE_LOST,Challenge lost,Виклик програно
 CHALLENGE_TIED,A tie!,Нічия!
 CHALLENGE_COMPARE,You: %s · Goal: %s,Ти: %s · Ціль: %s
 CHALLENGE_DAILY_NOTE,A Daily played from a code does not count for your streak or records.,Щоденний виклик із коду не враховується в серії та рекордах.
+PERK_NONE,No perk,Без перка
+PERK_NONE_DESC,Pick a perk (not used in Daily),Оберіть перк (не діє в щоденному)
+PERK_SHIFT,Shift+,Shift+
+PERK_SHIFT_DESC,Shift lasts 1 s longer · own records,Shift триває на 1 с довше · окремі рекорди
+PERK_LEVEL,Level 2,Рівень 2
+PERK_LEVEL_DESC,Start at level 2 · own records,Старт із 2 рівня · окремі рекорди
+PERK_MAGNET,Magnet,Магніт
+PERK_MAGNET_DESC,Stronger pull of your own hole · own records,Ваша діра притягує сильніше · окремі рекорди
+PERK_ACTIVE,Perk: %s,Перк: %s
+PERK_RESULT,Perk: %s (separate records),Перк: %s (окремі рекорди)

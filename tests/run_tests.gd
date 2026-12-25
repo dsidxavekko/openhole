@@ -837,6 +837,7 @@ func _init() -> void:
 
 	_test_team()
 	_test_challenge()
+	_test_perks()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -1144,3 +1145,43 @@ class FakeSettings:
 	var bot_count := 5
 	var random_seed := true
 	var map_seed := 11
+
+
+func _test_perks() -> void:
+	print("Perks")
+	var ids := {}
+	for p: Dictionary in Perks.LIST:
+		ids[p.id] = true
+		_check(p.has("name") and p.has("desc"), "perk %s has its strings" % p.id)
+	_check(ids.size() == Perks.LIST.size() and Perks.LIST[0].id == Perks.NONE, "perk ids are unique, none first")
+	_check(Perks.valid("bogus") == Perks.NONE and Perks.valid("magnet") == "magnet", "unknown perk ids fall back to none")
+	_check(Perks.shift_bonus(Perks.NONE) == 0.0 and Perks.start_level(Perks.NONE) == 1
+		and Perks.magnet_reach(Perks.NONE) == 1.0 and Perks.magnet_pull(Perks.NONE) == 1.0, "no perk changes nothing")
+	_check(Perks.shift_bonus("shift") > 0.0 and Perks.start_level("level") == 2
+		and Perks.magnet_reach("magnet") > 1.0 and Perks.magnet_pull("magnet") > 1.0, "each perk has its numbers")
+	_check(HoleRules.level_for_points(HoleRules.points_for_level(Perks.start_level("level"))) == 2, "head start reaches level 2")
+	_check(Perks.record_key("solo", Perks.NONE) == "solo" and Perks.record_key("solo", "shift") == "solo_perk_shift"
+		and Perks.record_key("classic", "level") == "classic_perk_level", "perk matches have their own record keys")
+	_check(Perks.counts_for_wins(Perks.NONE) and not Perks.counts_for_wins("magnet"), "a perk win is not a battle win")
+	var plain := Hole.new()
+	var perked := Hole.new()
+	perked.shift_bonus = Perks.shift_bonus("shift")
+	perked.magnet_reach = Perks.magnet_reach("magnet")
+	perked.magnet_pull = Perks.magnet_pull("magnet")
+	_check(is_equal_approx(perked.shift_duration() - plain.shift_duration(), Perks.shift_bonus("shift")), "Shift perk lengthens Shift")
+	var composes := true
+	for level in range(1, HoleRules.MAX_LEVEL + 1):
+		plain.radius = HoleRules.radius_for_level(level)
+		perked.radius = plain.radius
+		var weak := perked.magnet_radius()
+		var weak_pull := perked.magnet_strength()
+		composes = composes and weak > plain.magnet_radius() and weak_pull > plain.magnet_strength()
+		perked.effects[Powerup.Kind.MAGNET] = 1.0
+		plain.effects[Powerup.Kind.MAGNET] = 1.0
+		composes = composes and perked.magnet_radius() == plain.magnet_radius() and perked.magnet_radius() > weak \
+			and perked.magnet_strength() == plain.magnet_strength() and perked.magnet_strength() > weak_pull
+		perked.effects.clear()
+		plain.effects.clear()
+	_check(composes, "Magnet perk is stronger than the own pull and weaker than the bonus, at every level")
+	plain.free()
+	perked.free()
