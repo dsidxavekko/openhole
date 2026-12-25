@@ -62,7 +62,8 @@ static func setup(p: CPUParticles3D, kind: int) -> void:
 ## Fires one non-default burst. `size` is the eaten object's extent.
 static func burst(p: CPUParticles3D, kind: int, at: Vector3, color: Color, size: float, hole_radius: float,
 		graphics: int) -> void:
-	var amount := clampi(int(size * 7.0), 8, MAX_AMOUNT[kind])
+	# Two sizes at most: every change of the amount allocates new buffers.
+	var amount: int = 10 if size < 2.0 else MAX_AMOUNT[kind]
 	var lift := 0.3
 	match kind:
 		Cosmetics.Swallow.CONFETTI:
@@ -70,7 +71,7 @@ static func burst(p: CPUParticles3D, kind: int, at: Vector3, color: Color, size:
 			p.scale_amount_min = 0.8
 			p.scale_amount_max = 1.3
 		Cosmetics.Swallow.STARS:
-			amount = clampi(int(size * 4.0), 5, MAX_AMOUNT[kind])
+			amount = 6 if size < 2.0 else MAX_AMOUNT[kind]
 			p.color = Color("ffd60a")
 			p.scale_amount_min = 0.3
 			p.scale_amount_max = 0.5

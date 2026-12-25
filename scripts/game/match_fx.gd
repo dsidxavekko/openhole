@@ -136,7 +136,10 @@ func _eat_burst(at: Vector3, color: Color, size: float) -> void:
 	var p := _next_burst()
 	p.color = color.lightened(0.3)
 	p.global_position = at + Vector3(0, 0.3, 0)
-	p.amount = GraphicsQuality.particle_count(GameState.graphics, clampi(int(size * 6.0), 8, 18))
+	# Two sizes and no needless change: a new `amount` allocates new buffers.
+	var n := GraphicsQuality.particle_count(GameState.graphics, 10 if size < 2.0 else 18)
+	if p.amount != n:
+		p.amount = n
 	p.restart()
 	p.emitting = true
 

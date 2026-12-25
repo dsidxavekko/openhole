@@ -62,6 +62,14 @@ func setup() -> void:
 				_start = EventRules.FORCED_TIME
 
 
+## One body of every kind, for WarmUp; none in modes without events.
+func samples() -> Array[Edible]:
+	var out: Array[Edible] = []
+	if _enabled:
+		out = [_props.truck(), _props.meteorite(), _props.robot_part(0)]
+	return out
+
+
 func step(delta: float) -> void:
 	if not _enabled:
 		return

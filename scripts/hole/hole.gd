@@ -21,6 +21,8 @@ var team := TeamRules.NONE
 var points := 0
 var level := 1
 var radius := HoleRules.BASE_RADIUS
+## Radius one tick ago, for drawing in between.
+var last_radius := radius
 var target_radius := HoleRules.BASE_RADIUS
 var move_dir := Vector2.ZERO
 var alive := true
@@ -178,6 +180,7 @@ func speed() -> float:
 
 
 func step(delta: float, bound: float) -> void:
+	last_radius = radius
 	var dir := move_dir.limit_length(1.0)
 	if slow_timer > 0.0:
 		slow_timer -= delta
@@ -308,6 +311,7 @@ func snap_radius() -> void:
 	target_radius = _wanted_radius()
 	radius = target_radius
 	_apply_radius()
+	last_radius = radius
 
 
 func set_alive(value: bool) -> void:

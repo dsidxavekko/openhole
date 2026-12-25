@@ -33,7 +33,9 @@ var debris_peak := 0
 var _models := {}       # model path -> Fracture.extract() result
 var _raw := {}          # piece key -> Array of Fracture pieces (filled by workers)
 var _built := {}        # piece key -> Array of {mesh, hull, centre, vol}
-var _queued := {}       # piece key -> true
+var _queued := {}       # piece key -> [model path, tint]
+var _todo: Array[String] = []   # piece keys whose meshes are not built yet, in city order
+var _partial := {}      # piece key -> [raw pieces left, entries built so far]
 var _tasks: Array[int] = []
 var _mutex := Mutex.new()
 var _mats := {}         # source material id -> double-sided copy
@@ -95,7 +97,8 @@ func prepare(e: Edible) -> void:
 	e.set_meta("frac_key", key)
 	if _queued.has(key):
 		return
-	_queued[key] = true
+	_queued[key] = [e.model_path, e.model_tint]
+	_todo.append(key)
 	var soups: Array = _model(e.model_path).soups
 	var count := DebrisRules.piece_count(e.kind, e.size)
 	_tasks.append(WorkerThreadPool.add_task(_work.bind(key, soups, count, key.hash())))
@@ -118,18 +121,29 @@ func _pieces(e: Edible) -> Array:
 	if raw == null:
 		# Not cut yet (or never queued): do it now.
 		raw = Fracture.split(_model(e.model_path).soups, DebrisRules.piece_count(e.kind, e.size), key.hash())
-	var mats: Array = _model(e.model_path).mats
-	var out := []
-	for pc: Dictionary in raw:
-		var mesh := _build_mesh(pc, mats, e.model_tint)
-		if mesh == null:
-			continue
-		var hull: PackedVector3Array = pc.hull
-		if hull.size() < 4:
-			continue
-		var box: AABB = pc.aabb
-		out.append({"mesh": mesh, "hull": hull, "centre": box.get_center(),
-			"vol": maxf(box.size.x * box.size.y * box.size.z, 0.001)})
+	# prebuild_step() may have done some of them already.
+	if not _partial.has(key):
+		_partial[key] = [(raw as Array).duplicate(), []]
+	while not _partial[key][0].is_empty():
+		_build_next(key, e.model_path, e.model_tint)
+	return _finish_key(key)
+
+
+## Builds the mesh of the next chunk of `key`.
+func _build_next(key: String, path: String, tint: Color) -> void:
+	var pc: Dictionary = _partial[key][0].pop_front()
+	var hull: PackedVector3Array = pc.hull
+	var mesh := _build_mesh(pc, _model(path).mats, tint)
+	if mesh == null or hull.size() < 4:
+		return
+	var box: AABB = pc.aabb
+	_partial[key][1].append({"mesh": mesh, "hull": hull, "centre": box.get_center(),
+		"vol": maxf(box.size.x * box.size.y * box.size.z, 0.001)})
+
+
+func _finish_key(key: String) -> Array:
+	var out: Array = _partial[key][1]
+	_partial.erase(key)
 	_built[key] = out
 	# The raw triangles are the biggest thing this class holds (a whole model per
 	# key) and nothing needs them once the meshes exist.
@@ -137,6 +151,31 @@ func _pieces(e: Edible) -> Array:
 	_raw.erase(key)
 	_mutex.unlock()
 	return out
+
+
+## Every tick: one chunk mesh ahead of time. Building all of them in the moment
+## a house breaks costs a visible freeze on phones.
+func prebuild_step() -> void:
+	while not _todo.is_empty():
+		var key: String = _todo[0]
+		if _built.has(key):
+			_todo.pop_front()
+			continue
+		if not _partial.has(key):
+			_mutex.lock()
+			var raw: Variant = _raw.get(key)
+			_mutex.unlock()
+			if raw == null:
+				# Still being cut: let the others go first.
+				_todo.append(_todo.pop_front())
+				return
+			_partial[key] = [(raw as Array).duplicate(), []]
+		if _partial[key][0].is_empty():
+			_finish_key(key)
+			_todo.pop_front()
+			continue
+		_build_next(key, _queued[key][0], _queued[key][1])
+		return
 
 
 ## True when the chunks of `e` are cut already. The per-tick queries
@@ -148,10 +187,15 @@ func chunks_ready(e: Edible) -> bool:
 	var key := _key(e)
 	if _built.has(key):
 		return true
-	_mutex.lock()
-	var ready := _raw.has(key)
-	_mutex.unlock()
-	return ready
+	# A hole wants it now: its meshes are next in prebuild_step().
+	if not _todo.is_empty() and _todo[0] != key and _queued.has(key):
+		_mutex.lock()
+		var cut := _raw.has(key)
+		_mutex.unlock()
+		if cut:
+			_todo.erase(key)
+			_todo.push_front(key)
+	return false
 
 
 func _build_mesh(pc: Dictionary, mats: Array, tint: Color) -> ArrayMesh:
@@ -634,7 +678,10 @@ func _puff(at: Vector3, radius: float, amount: int) -> void:
 	p.emitting = false
 	p.global_position = Vector3(at.x, maxf(at.y, 0.0) + 0.5, at.z)
 	p.emission_sphere_radius = maxf(radius * 0.5, 0.5)
-	p.amount = clampi(GraphicsQuality.particle_count(GameState.graphics, amount), 6, 64)
+	# Only two sizes: every change of `amount` allocates the emitter's buffers anew.
+	var n := GraphicsQuality.particle_count(GameState.graphics, 16 if amount <= 24 else 48)
+	if p.amount != n:
+		p.amount = n
 	p.scale_amount_min = 0.8 + radius * 0.14
 	p.scale_amount_max = 1.5 + radius * 0.26
 	p.restart()

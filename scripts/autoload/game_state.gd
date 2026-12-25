@@ -161,7 +161,7 @@ func set_option(key: String, save_key: String, value: Variant) -> void:
 ## Applies the chosen quality preset to rendering and notifies the live scene.
 func apply_graphics() -> void:
 	var p := GraphicsQuality.preset(graphics)
-	Engine.max_fps = int(p["fps"])
+	Engine.max_fps = GraphicsQuality.frame_limit(graphics, OS.has_feature("mobile"))
 	RenderingServer.directional_shadow_atlas_set_size(int(p["shadow"]), true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(int(p["soft"]))
 	var tree := Engine.get_main_loop() as SceneTree

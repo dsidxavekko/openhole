@@ -152,6 +152,7 @@ func _ready() -> void:
 	_update_hud()
 	ghost.start()
 	perk.announce()
+	WarmUp.run(self)
 	if mod != DailyMods.Kind.NONE:
 		hud.notice(tr(DailyMods.NAMES[mod]) + ": " + tr(DailyMods.DESCS[mod]), 4.0)
 	# `--tutorial` forces the lesson (dev/smoke) even if it was already seen.
@@ -443,6 +444,7 @@ func _physics_process(delta: float) -> void:
 	if lesson.stage > 0 and lesson.stage < 4:
 		lesson.step(delta)
 	traffic.step(delta)
+	demolition.prebuild_step()
 	field.step(delta)
 	events.step(delta)
 	_swallow_step()
@@ -460,10 +462,8 @@ func _physics_process(delta: float) -> void:
 	if _rebin_timer <= 0.0:
 		_rebin_timer = 0.5
 		_rebin()
-		traffic.sort_lanes()
 		demolition.tick()
 
-	_update_ground()
 	# Diagnostics: average time per physics tick, engine physics included.
 	var now := Time.get_ticks_usec()
 	if _last_tick_us > 0:
@@ -478,6 +478,7 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	var focus := player.get_global_transform_interpolated().origin
+	_update_ground()
 	if attract:
 		# Menu background: slow orbit around the bot, a bit further out.
 		_orbit += delta * 0.12
@@ -495,7 +496,7 @@ func _process(delta: float) -> void:
 	if camera.position == Vector3.ZERO:
 		camera.position = target
 	else:
-		camera.position = camera.position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
+		camera.position = camera.position.lerp(target, 1.0 - exp(-6.5 * delta))
 	sun.directional_shadow_max_distance = d * 1.6
 	see_through.step(delta, focus)
 	fx.shake = maxf(fx.shake - delta * 1.6, 0.0)
@@ -820,11 +821,6 @@ func _rebin() -> void:
 	for e in traffic.movers.keys():
 		if not is_instance_valid(e):
 			traffic.movers.erase(e)
-			continue
-		var mc := _cell_of(e.position)
-		if mc != e.cell:
-			_grid_remove(e)
-			_grid_add(e)
 	for e in awake.keys():
 		if not is_instance_valid(e):
 			awake.erase(e)
@@ -1189,7 +1185,10 @@ func find_food(me: Hole, reach: float, prefer_breakables := false) -> Variant:
 # --- Rendering / HUD -------------------------------------------------------
 
 func _update_ground() -> void:
-	# Reused arrays: this runs every physics tick and must not allocate.
+	# Every frame, at the place the hole is drawn at: with the plain physics
+	# position the cut-out trembles against the camera on a fast screen.
+	# Reused arrays: this must not allocate.
+	var part := Engine.get_physics_interpolation_fraction() if running else 1.0
 	var n := 0
 	# Every pixel of the ground loops over these: leave out holes off screen.
 	var reach := view_reach()
@@ -1201,7 +1200,8 @@ func _update_ground() -> void:
 		if absf(h.position.x - player.position.x) > reach.x + pad \
 				or absf(h.position.z - player.position.z) > reach.y + pad:
 			continue
-		_ground_pos[n] = Vector4(h.position.x, h.position.z, h.radius, i * 2.3)
+		var at := h.get_global_transform_interpolated().origin
+		_ground_pos[n] = Vector4(at.x, at.z, lerpf(h.last_radius, h.radius, part), i * 2.3)
 		var c := (Powerup.COLORS[Powerup.Kind.SHIFT] as Color if h.is_shifted() else h.color).srgb_to_linear()
 		_ground_cols[n] = Vector4(c.r, c.g, c.b, h.pattern)
 		n += 1

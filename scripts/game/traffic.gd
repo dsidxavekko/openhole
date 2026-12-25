@@ -11,6 +11,10 @@ var _traffic_time := 0.0
 const FAR_EVERY := 4
 const FAR_MARGIN := 18.0
 var _tick := 0
+## Ticks in which every lane gets its upkeep() once, a lane or two at a time.
+const UPKEEP_TICKS := 24
+var _keys: Array = []
+var _next_key := 0
 
 var game: Game
 
@@ -153,6 +157,24 @@ func step(delta: float) -> void:
 					wrapped_lanes.append(key)
 	for key in wrapped_lanes:
 		_sort_lane(key)
+	_upkeep()
+
+
+## Order and grid cells of a few lanes. All of them at once, twice a second, was
+## a small but regular hitch.
+func _upkeep() -> void:
+	if _keys.size() != lanes.size():
+		_keys = lanes.keys()
+	for i in ceili(_keys.size() / float(UPKEEP_TICKS)):
+		_next_key = (_next_key + 1) % _keys.size()
+		var key: String = _keys[_next_key]
+		_sort_lane(key)
+		var list: Array = lanes[key]
+		for j in range(1, list.size()):
+			var e: Edible = list[j]
+			if game._cell_of(e.position) != e.cell:
+				game._grid_remove(e)
+				game._grid_add(e)
 
 
 ## Rear end of the last car of a lane, along its driving direction.
