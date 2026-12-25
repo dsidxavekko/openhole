@@ -55,7 +55,7 @@ func _build() -> void:
 	_row(tr("QUALITY"), _cycler(
 		func(): return tr(GraphicsQuality.name_key(GameState.graphics)),
 		func(dir: int): GameState.set_option("graphics", "graphics",
-			posmod(GameState.graphics + dir, GraphicsQuality.KEYS.size()))))
+			posmod(GameState.graphics + dir, GraphicsQuality.level_count(OS.has_feature("mobile"))))))
 	_toggle(tr("LEFT_HANDED"), "left_handed", "left_handed")
 	_toggle(tr("FLASHES"), "flashes", "flashes")
 	_row(tr("JOY_SIZE"), _cycler(

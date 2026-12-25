@@ -8,8 +8,7 @@ const KEYS := ["QUALITY_LOW", "QUALITY_MEDIUM", "QUALITY_HIGH"]
 ## soft: RenderingServer shadow filter quality (hard / low / medium).
 ## pixels: most 3D pixels across the short side of a phone screen; phones have
 ## far more than their GPU can fill 60 times a second. The UI stays sharp.
-## fps 0 leaves the frame-rate limit to VSync; phones stay at 60, an even pace
-## beats a rate that wanders between 60 and 120 (see frame_limit).
+## fps 0 leaves the frame-rate limit to VSync.
 const PRESETS := [
 	{"shadow": 1024, "msaa": Viewport.MSAA_DISABLED, "scale": 0.65, "pixels": 540, "soft": 0,
 		"fps": 30, "shadows": false, "simple_ground": true, "fx": 0.5},
@@ -31,14 +30,20 @@ static func render_scale(level: int, short_side: int, mobile: bool) -> float:
 	return minf(scale, float(p["pixels"]) / maxi(short_side, 1)) if mobile else scale
 
 
-## What a new player starts with.
+## How many levels a device offers. Phones stop at Medium: it holds an even
+## 60 FPS there, while High drops to 40 even on a flagship.
+static func level_count(mobile: bool) -> int:
+	return Level.HIGH if mobile else PRESETS.size()
+
+
+## What a new player starts with: the best level of the device.
 static func default_level(mobile: bool) -> int:
-	return Level.MEDIUM if mobile else Level.HIGH
+	return level_count(mobile) - 1
 
 
-static func frame_limit(level: int, mobile: bool) -> int:
-	var fps := int(preset(level)["fps"])
-	return 60 if mobile and fps == 0 else fps
+## The saved level, or the best one below it that this device offers.
+static func allowed_level(level: int, mobile: bool) -> int:
+	return clampi(level, 0, level_count(mobile) - 1)
 
 
 static func name_key(level: int) -> String:

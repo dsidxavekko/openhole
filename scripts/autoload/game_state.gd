@@ -98,7 +98,8 @@ func _ready() -> void:
 	shake = Save.get_setting("shake", true)
 	show_fps = Save.get_setting("fps", false)
 	skin = clampi(Save.get_setting("skin", 0), 0, Skins.count() - 1)
-	graphics = clampi(Save.get_setting("graphics", GraphicsQuality.default_level(OS.has_feature("mobile"))), 0, GraphicsQuality.KEYS.size() - 1)
+	var mobile := OS.has_feature("mobile")
+	graphics = GraphicsQuality.allowed_level(Save.get_setting("graphics", GraphicsQuality.default_level(mobile)), mobile)
 	left_handed = Save.get_setting("left_handed", false)
 	flashes = Save.get_setting("flashes", true)
 	ghost = Save.get_setting("ghost", true)
@@ -107,7 +108,7 @@ func _ready() -> void:
 	# Dev helper for screenshots: "-- --quality=low|medium|high".
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality="):
-			graphics = clampi(["low", "medium", "high"].find(arg.trim_prefix("--quality=").to_lower()), 0, 2)
+			graphics = GraphicsQuality.allowed_level(["low", "medium", "high"].find(arg.trim_prefix("--quality=").to_lower()), mobile)
 	# Dev helper for screenshots: "-- --left-handed" previews the mirrored HUD.
 	if "--left-handed" in OS.get_cmdline_user_args():
 		left_handed = true
@@ -161,7 +162,7 @@ func set_option(key: String, save_key: String, value: Variant) -> void:
 ## Applies the chosen quality preset to rendering and notifies the live scene.
 func apply_graphics() -> void:
 	var p := GraphicsQuality.preset(graphics)
-	Engine.max_fps = GraphicsQuality.frame_limit(graphics, OS.has_feature("mobile"))
+	Engine.max_fps = int(p["fps"])
 	RenderingServer.directional_shadow_atlas_set_size(int(p["shadow"]), true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(int(p["soft"]))
 	var tree := Engine.get_main_loop() as SceneTree

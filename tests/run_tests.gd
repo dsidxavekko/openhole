@@ -113,8 +113,10 @@ func _init() -> void:
 	var wide := ViewRules.ground_reach(50.0, 1.78)
 	var tall := ViewRules.ground_reach(50.0, 0.46)
 	_check(wide.x > tall.x and wide.y == tall.y and tall.x >= 50.0 * 0.3, "a wide screen sees more ground to the sides")
-	_check(GraphicsQuality.frame_limit(2, true) == 60 and GraphicsQuality.frame_limit(2, false) == 0
-		and GraphicsQuality.frame_limit(0, true) == 30, "phones keep an even 60 FPS on High")
+	_check(GraphicsQuality.allowed_level(2, true) == 1 and GraphicsQuality.allowed_level(0, true) == 0
+		and GraphicsQuality.allowed_level(2, false) == 2, "a phone saved on High moves to Medium")
+	_check(GraphicsQuality.level_count(true) == 2 and GraphicsQuality.default_level(true) == 1
+		and GraphicsQuality.preset(GraphicsQuality.default_level(true))["fps"] == 60, "phones offer Low and Medium, 60 FPS by default")
 	_check(GraphicsQuality.particle_count(0, 20) == 10, "low emits half the particles")
 	_check(GraphicsQuality.particle_count(2, 20) == 20, "high keeps every particle")
 	_check(GraphicsQuality.particle_count(0, 1) == 1, "a particle effect never gets a negative count")
