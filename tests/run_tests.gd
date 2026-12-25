@@ -1053,7 +1053,7 @@ func _test_team() -> void:
 	_check(TeamRules.claim_factor(11, 10, claims) < 1.0 and TeamRules.claim_factor(40, 10, claims) == 1.0,
 		"food next to a teammate's goal is worth less")
 	var share := ShareCode.encode(ShareCode.letter_for("team", false), 5, 40)
-	_check(share == "OH1-T-5-40" and ShareCode.decode(share).get("mode") == "T", "Team share codes use T")
+	_check(share == "OH2-T-5-40-0-1-7" and ShareCode.decode(share).get("mode") == "T", "Team share codes use T")
 
 
 func _test_challenge() -> void:
