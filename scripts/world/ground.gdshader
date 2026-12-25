@@ -6,7 +6,7 @@ shader_type spatial;
 
 const int MAX_HOLES = 16;
 
-uniform vec4 holes[MAX_HOLES];        // x, z, radius, unused
+uniform vec4 holes[MAX_HOLES];        // x, z, radius, phase of the cracks; only holes on screen
 uniform vec4 hole_colors[MAX_HOLES];  // rim colors (linear rgb), a = pattern id (Skins.Pattern)
 uniform int hole_count = 0;
 
@@ -214,13 +214,16 @@ vec3 rim_color(vec3 c, int pattern, highp vec2 q, highp float u, highp float r) 
 void fragment() {
 	highp vec2 p = wpos.xz;
 	vec3 col = city_color(p);
+	highp vec2 pixel = fwidth(p);
+	highp float aa = max((pixel.x + pixel.y) * 0.6, 0.001);
 	for (int i = 0; i < MAX_HOLES; i++) {
 		if (i >= hole_count) break;
 		highp vec4 h = holes[i];
 		highp float d = distance(p, h.xy);
 		if (d < h.z) discard;
-		highp float aa = max(fwidth(d), 0.001);
 		float rim = 0.1 + h.z * 0.07;
+		// Nearly every pixel is far from every hole: nothing more to do there.
+		if (d > h.z + rim + 0.9 + h.z * 0.25 + aa) continue;
 		float t = 1.0 - smoothstep(h.z + rim - aa, h.z + rim + aa, d);
 		if (t > 0.0) {
 			vec3 rc = rim_color(hole_colors[i].rgb, int(hole_colors[i].a + 0.5), p - h.xy, (d - h.z) / rim, h.z);
@@ -232,7 +235,7 @@ void fragment() {
 		float cracks = 0.0;
 		if (!simple_ground) {
 			highp float cang = atan(p.y - h.y, p.x - h.x);
-			cracks = smoothstep(0.65, 0.95, sin(cang * 7.0 + float(i) * 2.3))
+			cracks = smoothstep(0.65, 0.95, sin(cang * 7.0 + h.w))
 				* smoothstep(edge, edge + 0.35, d) * (1.0 - smoothstep(edge + 0.4, edge + 0.9, d));
 		}
 		col *= 1.0 - sh * (0.20 + 0.14 * cracks);

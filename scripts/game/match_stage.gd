@@ -38,7 +38,7 @@ func build_environment() -> void:
 	game.sun.shadow_normal_bias = 1.5
 	game.sun.shadow_blur = 1.5
 	game.sun.directional_shadow_max_distance = 90.0
-	game.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	game.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	game.add_child(game.sun)
 
 	if game._theme() == GameState.MapTheme.NIGHT:

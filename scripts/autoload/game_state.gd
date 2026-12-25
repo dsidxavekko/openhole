@@ -98,7 +98,7 @@ func _ready() -> void:
 	shake = Save.get_setting("shake", true)
 	show_fps = Save.get_setting("fps", false)
 	skin = clampi(Save.get_setting("skin", 0), 0, Skins.count() - 1)
-	graphics = clampi(Save.get_setting("graphics", GraphicsQuality.Level.HIGH), 0, GraphicsQuality.KEYS.size() - 1)
+	graphics = clampi(Save.get_setting("graphics", GraphicsQuality.default_level(OS.has_feature("mobile"))), 0, GraphicsQuality.KEYS.size() - 1)
 	left_handed = Save.get_setting("left_handed", false)
 	flashes = Save.get_setting("flashes", true)
 	ghost = Save.get_setting("ghost", true)
@@ -168,8 +168,17 @@ func apply_graphics() -> void:
 	if tree != null and tree.root != null:
 		tree.root.msaa_3d = int(p["msaa"])
 		tree.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		tree.root.scaling_3d_scale = float(p["scale"])
+		_apply_render_scale()
+		if not tree.root.size_changed.is_connected(_apply_render_scale):
+			tree.root.size_changed.connect(_apply_render_scale)
 	graphics_changed.emit()
+
+
+func _apply_render_scale() -> void:
+	var root := get_tree().root
+	var scale := GraphicsQuality.render_scale(graphics, mini(root.size.x, root.size.y), OS.has_feature("mobile"))
+	if not is_equal_approx(root.scaling_3d_scale, scale):
+		root.scaling_3d_scale = scale
 
 
 func apply_volume() -> void:

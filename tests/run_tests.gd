@@ -107,6 +107,12 @@ func _init() -> void:
 	_check(not GraphicsQuality.preset(0)["shadows"] and GraphicsQuality.preset(2)["shadows"], "low skips dynamic shadows")
 	_check(GraphicsQuality.preset(0)["simple_ground"], "low skips procedural ground detail")
 	_check(GraphicsQuality.preset(0)["fps"] == 30 and GraphicsQuality.preset(2)["fps"] == 0, "low caps rendering at 30 FPS")
+	_check(GraphicsQuality.render_scale(2, 1440, true) == 0.75 and GraphicsQuality.render_scale(2, 1440, false) == 1.0,
+		"phones render at most so many 3D pixels, desktops all of them")
+	_check(GraphicsQuality.render_scale(1, 720, true) == 0.9, "a small phone screen keeps the preset's scale")
+	var wide := ViewRules.ground_reach(50.0, 1.78)
+	var tall := ViewRules.ground_reach(50.0, 0.46)
+	_check(wide.x > tall.x and wide.y == tall.y and tall.x >= 50.0 * 0.3, "a wide screen sees more ground to the sides")
 	_check(GraphicsQuality.particle_count(0, 20) == 10, "low emits half the particles")
 	_check(GraphicsQuality.particle_count(2, 20) == 20, "high keeps every particle")
 	_check(GraphicsQuality.particle_count(0, 1) == 1, "a particle effect never gets a negative count")
@@ -832,6 +838,7 @@ func _init() -> void:
 	_check(weekly_skins == 2 and Skins.get_skin(Skins.count() - 1).name == "SKIN_EMERALD", "weekly skins are appended last")
 
 	_test_ghost()
+	_test_flat_models()
 	_test_port()
 	_test_events()
 
@@ -1220,3 +1227,16 @@ func _test_cosmetics() -> void:
 	var lines := Cosmetics.new_lines({}, {"total_eaten": 1500})
 	_check(lines.size() == 2, "a trail and an effect unlocked together give two result lines")
 	_check(Cosmetics.new_lines({"total_eaten": 1500}, {"total_eaten": 1600}).is_empty(), "nothing is announced twice")
+
+
+func _test_flat_models() -> void:
+	print("Flat models")
+	var lib := ModelLibrary.new()
+	for kind in ["car", "person", "tree", "building"]:
+		var info := lib.pick(kind, Vector3(3, 0, 7))
+		var mesh := lib.flat_mesh(info)
+		var box: AABB = info.aabb
+		_check(mesh.get_surface_count() <= 3 and mesh.surface_get_material(0) != null, "%s is one mesh with its materials" % kind)
+		_check(mesh.get_aabb().get_center().length() < box.size.length() * 0.2, "%s is centred" % kind)
+		_check(absf(mesh.get_aabb().size.y / box.size.y - 1.0) < 0.15, "%s keeps its height" % kind)
+		_check(lib.flat_mesh(info) == mesh, "%s is joined once" % kind)

@@ -1191,10 +1191,17 @@ func find_food(me: Hole, reach: float, prefer_breakables := false) -> Variant:
 func _update_ground() -> void:
 	# Reused arrays: this runs every physics tick and must not allocate.
 	var n := 0
-	for h in holes:
+	# Every pixel of the ground loops over these: leave out holes off screen.
+	var reach := view_reach()
+	for i in holes.size():
+		var h := holes[i]
 		if not h.alive or n >= MAX_HOLES:
 			continue
-		_ground_pos[n] = Vector4(h.position.x, h.position.z, h.radius, 0)
+		var pad := h.radius * 1.4 + 6.0
+		if absf(h.position.x - player.position.x) > reach.x + pad \
+				or absf(h.position.z - player.position.z) > reach.y + pad:
+			continue
+		_ground_pos[n] = Vector4(h.position.x, h.position.z, h.radius, i * 2.3)
 		var c := (Powerup.COLORS[Powerup.Kind.SHIFT] as Color if h.is_shifted() else h.color).srgb_to_linear()
 		_ground_cols[n] = Vector4(c.r, c.g, c.b, h.pattern)
 		n += 1

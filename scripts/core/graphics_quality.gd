@@ -6,19 +6,33 @@ enum Level { LOW, MEDIUM, HIGH }
 
 const KEYS := ["QUALITY_LOW", "QUALITY_MEDIUM", "QUALITY_HIGH"]
 ## soft: RenderingServer shadow filter quality (hard / low / medium).
+## pixels: most 3D pixels across the short side of a phone screen; phones have
+## far more than their GPU can fill 60 times a second. The UI stays sharp.
 ## fps 0 leaves the frame-rate limit to VSync.
 const PRESETS := [
-	{"shadow": 1024, "msaa": Viewport.MSAA_DISABLED, "scale": 0.65, "soft": 0,
+	{"shadow": 1024, "msaa": Viewport.MSAA_DISABLED, "scale": 0.65, "pixels": 540, "soft": 0,
 		"fps": 30, "shadows": false, "simple_ground": true, "fx": 0.5},
-	{"shadow": 2048, "msaa": Viewport.MSAA_2X, "scale": 0.9, "soft": 1,
+	{"shadow": 2048, "msaa": Viewport.MSAA_2X, "scale": 0.9, "pixels": 800, "soft": 1,
 		"fps": 60, "shadows": true, "simple_ground": false, "fx": 0.75},
-	{"shadow": 4096, "msaa": Viewport.MSAA_4X, "scale": 1.0, "soft": 2,
+	{"shadow": 3072, "msaa": Viewport.MSAA_4X, "scale": 1.0, "pixels": 1080, "soft": 2,
 		"fps": 0, "shadows": true, "simple_ground": false, "fx": 1.0},
 ]
 
 
 static func preset(level: int) -> Dictionary:
 	return PRESETS[clampi(level, 0, PRESETS.size() - 1)]
+
+
+## 3D resolution scale for a screen whose short side is `short_side` pixels.
+static func render_scale(level: int, short_side: int, mobile: bool) -> float:
+	var p := preset(level)
+	var scale := float(p["scale"])
+	return minf(scale, float(p["pixels"]) / maxi(short_side, 1)) if mobile else scale
+
+
+## What a new player starts with.
+static func default_level(mobile: bool) -> int:
+	return Level.MEDIUM if mobile else Level.HIGH
 
 
 static func name_key(level: int) -> String:
