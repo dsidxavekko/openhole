@@ -846,5 +846,37 @@ func _init() -> void:
 			_check(Skins.unlocked_with({"weekly_done": n[1]}, i) and not Skins.unlocked_with({}, i), "weekly skin %d unlocks" % i)
 	_check(weekly_skins == 2 and Skins.get_skin(Skins.count() - 1).name == "SKIN_EMERALD", "weekly skins are appended last")
 
+	_test_team()
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
+
+
+func _test_team() -> void:
+	print("Team rules")
+	_check(TeamRules.allies(TeamRules.OWN, TeamRules.OWN) and TeamRules.allies(TeamRules.RIVALS, TeamRules.RIVALS), "one side is allied")
+	_check(not TeamRules.allies(TeamRules.OWN, TeamRules.RIVALS), "the two sides are not")
+	_check(not TeamRules.allies(TeamRules.NONE, TeamRules.NONE), "holes without a team have no allies")
+	for size: int in TeamRules.SIZES:
+		var own := 0
+		for i in TeamRules.hole_count(size):
+			if TeamRules.team_of(i, size) == TeamRules.OWN:
+				own += 1
+		_check(TeamRules.team_of(0, size) == TeamRules.OWN and own == size and TeamRules.hole_count(size) == size * 2,
+			"%dv%d splits evenly, the player in the own team" % [size, size])
+		for skin in Skins.count():
+			var taken: Color = Skins.get_skin(skin).color
+			var seen := {}
+			for i in range(1, TeamRules.hole_count(size)):
+				var c := TeamRules.color_of(i, size, taken)
+				seen[c] = true
+				_check(c != taken and TeamRules.COLORS[TeamRules.team_of(i, size)].has(c), "bot %d wears its team colour" % i)
+			_check(seen.size() == size * 2 - 1, "no two bots share a colour")
+	_check(TeamRules.clamp_size(0) == 2 and TeamRules.clamp_size(9) == 3, "the team size stays 2 or 3")
+	_check(TeamRules.totals([1, 1, 2, 2], [10, 20, 5, 7]) == [30, 12], "team totals add up")
+	_check(TeamRules.outcome(2, 1) == 1 and TeamRules.outcome(1, 2) == -1 and TeamRules.outcome(3, 3) == 0, "win, loss, draw")
+	_check(TeamRules.share(25, 100) == 25 and TeamRules.share(0, 0) == 0, "the player's part in percent")
+	var claims := PackedVector2Array([Vector2(10, 10)])
+	_check(TeamRules.claim_factor(11, 10, claims) < 1.0 and TeamRules.claim_factor(40, 10, claims) == 1.0,
+		"food next to a teammate's goal is worth less")
+	var share := ShareCode.encode(ShareCode.letter_for("team", false), 5, 40)
+	_check(share == "OH1-T-5-40" and ShareCode.decode(share).get("mode") == "T", "Team share codes use T")

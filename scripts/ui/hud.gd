@@ -33,6 +33,7 @@ var _notice_time := 0.0
 var _fps: Label
 var _last_combo := 0
 var shift_button: Button
+var _team_score: TeamScore
 var _shift_fill: ShiftFill
 var _shift_label: Label
 var _shift_banner: Label
@@ -429,12 +430,43 @@ func set_board(rows: Array) -> void:
 		# self_modulate keeps the row colour off the crown icon.
 		l.self_modulate = (r.color as Color).lightened(0.35)
 		l.add_theme_font_size_override("font_size", 31 if r.me else 26)
+		_set_team_mark(l, int(r.get("team", 0)))
 		var crown := l.get_node("Crown") as CrownIcon
 		crown.visible = r.get("crown", false)
 		if crown.visible:
 			var size := l.get_theme_font_size("font_size")
 			var text_w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			crown.position = Vector2(text_w + 24.0, l.get_minimum_size().y / 2.0)
+
+
+## The team marker after a leaderboard row (Team mode never shows the crown).
+func _set_team_mark(l: Label, team: int) -> void:
+	var mark := l.get_node_or_null("Team") as TeamMark
+	if team == TeamRules.NONE:
+		return
+	if mark == null:
+		mark = TeamMark.new(team)
+		mark.name = "Team"
+		l.add_child(mark)
+	mark.team = team
+	var size := l.get_theme_font_size("font_size")
+	var text_w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	mark.position = Vector2(text_w + 22.0, l.get_minimum_size().y / 2.0)
+	mark.queue_redraw()
+
+
+func set_team_score(own: int, rivals: int) -> void:
+	if _team_score == null:
+		_team_score = TeamScore.new()
+		var top := _timer_label.get_parent()
+		# Long totals widen the column evenly, so it stays centred.
+		var column := top as Control
+		column.offset_left = -170.0
+		column.offset_right = 170.0
+		column.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		top.add_child(_team_score)
+		top.move_child(_team_score, 1)
+	_team_score.set_scores(own, rivals)
 
 
 ## pointers: [{p: Vector2 screen position, a: angle, c: Color}]

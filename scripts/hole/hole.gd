@@ -16,6 +16,8 @@ const CROWN_SHAPE: Array[Vector2] = [Vector2(-40, 50), Vector2(40, 50), Vector2(
 var hole_name := ""
 var color := Color.WHITE
 var is_player := false
+## Side in the Team mode (TeamRules), 0 = on its own.
+var team := TeamRules.NONE
 var points := 0
 var level := 1
 var radius := HoleRules.BASE_RADIUS
@@ -51,6 +53,10 @@ static var _crown_mesh: ArrayMesh
 var _ring: MeshInstance3D
 ## Second, outer ring shown only while shifted.
 var _ring2: MeshInstance3D
+## Team marker on the ground, Team mode only.
+var _mark: MeshInstance3D
+## Team -> shared marker mesh.
+static var _mark_meshes := {}
 
 
 func setup(p_name: String, p_color: Color, p_player: bool, p_pattern := 0) -> void:
@@ -108,6 +114,12 @@ func _ready() -> void:
 	_ring2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring2.visible = false
 	add_child(_ring2)
+	if team != TeamRules.NONE:
+		_mark = MeshInstance3D.new()
+		_mark.mesh = _team_mesh(team)
+		_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mark.position.y = 0.1
+		add_child(_mark)
 	_apply_radius()
 
 
@@ -303,6 +315,48 @@ func _apply_radius() -> void:
 	_label.position = Vector3(0, 1.2 + radius * 0.4, 0)
 	_label.pixel_size = 0.006 * (1.0 + radius * 0.35)
 	_place_crown()
+	if _mark:
+		var k := radius + 0.3
+		_mark.scale = Vector3(k, 1.0, k)
+
+
+## The one place that says who is a teammate.
+func is_ally(o: Hole) -> bool:
+	return TeamRules.allies(team, o.team)
+
+
+## Unit marker flat on the ground: a smooth ring for the player's team, a ring
+## with outward spikes for the rivals (told apart by shape, not only by colour).
+static func _team_mesh(p_team: int) -> ArrayMesh:
+	if _mark_meshes.has(p_team):
+		return _mark_meshes[p_team]
+	var verts := PackedVector3Array()
+	var at := func(a: float, r: float) -> Vector3:
+		return Vector3(cos(a) * r, 0.0, sin(a) * r)
+	var outer := 1.16 if p_team == TeamRules.OWN else 1.1
+	for i in 48:
+		var a := TAU * i / 48.0
+		var b := TAU * (i + 1) / 48.0
+		verts.append_array(PackedVector3Array([at.call(a, 1.04), at.call(a, outer), at.call(b, outer),
+			at.call(a, 1.04), at.call(b, outer), at.call(b, 1.04)]))
+	if p_team == TeamRules.RIVALS:
+		for i in 10:
+			var a := TAU * i / 10.0
+			verts.append_array(PackedVector3Array([at.call(a - 0.17, outer), at.call(a, 1.4), at.call(a + 0.17, outer)]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	mat.albedo_color = Color(TeamRules.MARK_COLORS[p_team], 0.8)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, mat)
+	_mark_meshes[p_team] = mesh
+	return mesh
 
 
 ## Shows or hides the leader's crown above the name.

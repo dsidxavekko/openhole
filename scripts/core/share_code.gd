@@ -2,10 +2,11 @@ class_name ShareCode
 extends RefCounted
 ## A short text a player can paste to a friend: "OH1-C-123456-4159" means
 ## Classic on map seed 123456 with 4159 points. Solo scores are tenths of a
-## percent of the city (652 = 65.2 %). Daily runs use mode D and the date as seed.
+## percent of the city (652 = 65.2 %). Daily runs use mode D and the date as seed,
+## Team matches use T with the player's own points.
 
 const PREFIX := "OH1"
-const MODES := ["C", "S", "B", "D"]
+const MODES := ["C", "S", "B", "D", "T"]
 
 
 static func encode(mode_letter: String, map_seed: int, score: int) -> String:
@@ -35,6 +36,8 @@ static func letter_for(mode_key: String, daily: bool) -> String:
 			return "S"
 		"battle":
 			return "B"
+		"team":
+			return "T"
 	return "C"
 
 

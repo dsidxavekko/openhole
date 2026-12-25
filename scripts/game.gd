@@ -1,7 +1,7 @@
 class_name Game
 extends Node3D
 ## Match controller: builds the world, runs the swallow physics,
-## holes vs holes, bots and the three game modes.
+## holes vs holes, bots and the game modes.
 ## With `attract = true` it is the main menu background: a small city, one bot,
 ## no HUD, no sound, a slowly orbiting camera.
 
@@ -81,6 +81,7 @@ var see_through := SeeThrough.new(self)
 var lesson := ShiftLesson.new(self)
 var crown := LeaderCrown.new(self)
 var results := MatchResults.new(self)
+var team := TeamPlay.new(self)
 
 
 func _ready() -> void:
@@ -104,7 +105,7 @@ func _ready() -> void:
 	add_child(demolition)
 	_spawn_city(randi() % 1000000 if attract else GameState.resolve_seed(), blocks)
 	_spawn_holes()
-	crown.enabled = not attract and mode != GameState.Mode.SOLO and not GameState.daily
+	crown.enabled = not attract and mode != GameState.Mode.SOLO and mode != GameState.Mode.TEAM and not GameState.daily
 	crown.hint = crown.enabled and not Save.get_setting("crown_hint_seen", false)
 	if mode == GameState.Mode.BATTLE:
 		zone_start = half * 1.45
@@ -249,6 +250,8 @@ func _spawn_city(seed_value: int, blocks: int) -> void:
 
 func _spawn_holes() -> void:
 	var count := 1 if mode == GameState.Mode.SOLO else 1 + GameState.bot_count
+	if mode == GameState.Mode.TEAM:
+		count = team.hole_count()
 	var names := BOT_NAMES.duplicate()
 	names.shuffle()
 	var skin := Skins.get_skin(GameState.skin)
@@ -266,6 +269,8 @@ func _spawn_holes() -> void:
 			h.setup("" if attract else tr("YOU"), skin.color, true, skin.pattern)
 		else:
 			h.setup(names[i % names.size()], colors[(i - 1) % colors.size()], false)
+		if mode == GameState.Mode.TEAM:
+			team.assign(h, i, skin.color)
 		add_child(h)
 		h.position = _spawn_point(i, count)
 		if is_player:
@@ -383,7 +388,7 @@ func _physics_process(delta: float) -> void:
 			if h.controller:
 				h.controller.update(delta)
 			h.step(delta, bound)
-		elif mode == GameState.Mode.CLASSIC:
+		elif _respawns():
 			h.respawn_timer -= delta
 			if h.respawn_timer <= 0.0:
 				_respawn(h)
@@ -484,7 +489,7 @@ func _update_pointers() -> void:
 	var center := rect.get_center()
 	var found := []
 	for o in holes:
-		if o == player or not o.alive:
+		if o == player or not o.alive or player.is_ally(o):
 			continue
 		var c := Color()
 		if player.is_shifted():
@@ -823,7 +828,7 @@ func _shift_fx(h: Hole) -> void:
 	_shift_wave(h)
 	# Bots close by freeze for a moment in surprise, then run.
 	for o in holes:
-		if o != h and o.alive and o.controller is BotAI \
+		if o != h and o.alive and not h.is_ally(o) and o.controller is BotAI \
 				and o.position.distance_to(h.position) < SHIFT_FREEZE_REACH + o.radius:
 			(o.controller as BotAI).freeze(SHIFT_FREEZE)
 
@@ -840,7 +845,7 @@ func _autoplay_wants_shift() -> bool:
 	if mode == GameState.Mode.SOLO or not player.shift_ready():
 		return false
 	for o in holes:
-		if o != player and o.alive and o.can_be_eaten() \
+		if o != player and o.alive and not player.is_ally(o) and o.can_be_eaten() \
 				and o.position.distance_to(player.position) < o.radius + 10.0:
 			return true
 	return false
@@ -888,7 +893,7 @@ func _holes_step() -> void:
 		if not a.alive:
 			continue
 		for b in holes:
-			if b == a or not b.alive:
+			if b == a or not b.alive or a.is_ally(b):
 				continue
 			var d := Vector2(a.position.x - b.position.x, a.position.z - b.position.z).length()
 			if not b.can_be_eaten():
@@ -933,7 +938,7 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 			lesson.end()
 			hud.notice(tr("TUT_DONE"), 3.0)
 	hud.feed(tr("FEED_SHIFT" if shifted else "FEED_EAT") % [a.hole_name, b.hole_name], a.color)
-	if shifted and a == player and mode == GameState.Mode.CLASSIC and b.controller is BotAI:
+	if shifted and a == player and _respawns() and b.controller is BotAI:
 		# The bot comes back in a few seconds and hunts the player for a while.
 		(b.controller as BotAI).mark_revenge(player)
 		hud.feed(tr("FEED_REVENGE") % b.hole_name, b.color)
@@ -957,13 +962,18 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 		Sfx.play("eaten")
 		GameState.vibrate(200)
 		fx.add_shake(0.8)
-	if mode == GameState.Mode.CLASSIC:
+	if _respawns():
 		b.respawn_timer = RESPAWN_TIME
 		b.set_points(b.points / 2)
 		if _me(b):
 			hud.notice(tr("EATEN_RESPAWN"), RESPAWN_TIME)
 	elif _me(b):
 		hud.notice(tr("ELIMINATED"), 3.0)
+
+
+## Eaten holes come back in Classic and Team.
+func _respawns() -> bool:
+	return mode == GameState.Mode.CLASSIC or mode == GameState.Mode.TEAM
 
 
 func _respawn(h: Hole) -> void:
@@ -1029,7 +1039,7 @@ func find_threat(me: Hole, reach: float) -> Hole:
 	var best: Hole = null
 	var best_d := reach
 	for o in holes:
-		if o == me or not o.alive:
+		if o == me or not o.alive or me.is_ally(o):
 			continue
 		var d := o.position.distance_to(me.position) - o.radius
 		if o.is_shifted():
@@ -1049,7 +1059,7 @@ func find_prey(me: Hole, reach: float) -> Hole:
 	var best: Hole = null
 	var best_d := reach
 	for o in holes:
-		if o == me or not o.alive or not o.can_be_eaten():
+		if o == me or not o.alive or me.is_ally(o) or not o.can_be_eaten():
 			continue
 		if not me.is_shifted() and me.radius <= o.radius * HoleRules.EAT_HOLE_RATIO:
 			continue
@@ -1072,6 +1082,8 @@ func find_food(me: Hole, reach: float, prefer_breakables := false) -> Variant:
 	reach = minf(reach, 45.0)
 	var best: Variant = null
 	var best_score := 0.0
+	# Teammates spread out: food next to where one is heading is worth less.
+	var claims := team.claims_for(me)
 	for p in field.powerups:
 		var pd := Vector2(p.position.x - me.position.x, p.position.z - me.position.z).length()
 		if pd < reach and not Powerup.is_instant(p.kind) and not me.has_effect(p.kind) and _food_in_play(p.position):
@@ -1098,6 +1110,8 @@ func find_food(me: Hole, reach: float, prefer_breakables := false) -> Variant:
 					# Never make a bot walk further for a single chunk than for
 					# plain food of the same value.
 					score = minf(score, float(e.points) / (d + 12.0))
+			if score > best_score and not claims.is_empty():
+				score *= TeamRules.claim_factor(e.position.x, e.position.z, claims)
 			if score > best_score:
 				best_score = score
 				best = Vector3(e.position.x, 0, e.position.z)
@@ -1163,6 +1177,9 @@ func _update_hud() -> void:
 			hud.set_info(tr("CITY_EATEN") % _percent())
 		GameState.Mode.BATTLE:
 			hud.set_info(tr("ALIVE") % _alive_count())
+		GameState.Mode.TEAM:
+			var sum := team.totals()
+			hud.set_team_score(sum[0], sum[1])
 	if mode == GameState.Mode.SOLO:
 		hud.set_board([])
 		return
@@ -1172,7 +1189,7 @@ func _update_hud() -> void:
 		var h := rank[i]
 		if i < 4 or h == player:
 			rows.append({"place": i + 1, "name": h.hole_name, "points": h.points, "color": h.color, "me": h == player,
-				"crown": h == crown.leader})
+				"crown": h == crown.leader, "team": h.team})
 	hud.set_board(rows)
 
 
