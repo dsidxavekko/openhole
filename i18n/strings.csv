@@ -255,3 +255,19 @@ PERK_MAGNET,Magnet,Магніт
 PERK_MAGNET_DESC,Stronger pull of your own hole · own records,Ваша діра притягує сильніше · окремі рекорди
 PERK_ACTIVE,Perk: %s,Перк: %s
 PERK_RESULT,Perk: %s (separate records),Перк: %s (окремі рекорди)
+TAB_TRAILS,Trails,Сліди
+TAB_EFFECTS,Effects,Ефекти
+TRAIL_NONE,No trail,Без сліду
+TRAIL_SPARKS,Sparks,Іскри
+TRAIL_RIBBON,Ribbon,Стрічка
+TRAIL_BUBBLES,Bubbles,Бульбашки
+TRAIL_RAINBOW,Rainbow,Веселка
+FX_BURST,Burst,Бризки
+FX_CONFETTI,Confetti,Конфеті
+FX_STARS,Stars,Зірки
+FX_RIPPLE,Ripple,Кола
+FX_VORTEX,Vortex,Вир
+NEW_TRAIL,New trail: %s!,Новий слід: %s!
+NEW_EFFECT,New swallow effect: %s!,Новий ефект ковтання: %s!
+NEED_MATCHES,Matches played: %d,Зіграно матчів: %d
+NEED_LEADERS,Crowned holes eaten: %d,З'їдено дір з короною: %d

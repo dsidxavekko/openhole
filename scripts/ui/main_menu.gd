@@ -87,6 +87,10 @@ func _take_screenshot(path: String) -> void:
 			delay = arg.trim_prefix("--shot-delay=").to_float()
 		if arg == "--shot-sheet=skins":
 			_open_skins()
+		if arg == "--shot-sheet=trails":
+			_open_skins(SkinsPanel.Tab.TRAILS)
+		if arg == "--shot-sheet=effects":
+			_open_skins(SkinsPanel.Tab.EFFECTS)
 		if arg == "--shot-sheet=settings":
 			_open_settings()
 		if arg == "--shot-sheet=help":
@@ -445,8 +449,9 @@ func _toggle_language() -> void:
 
 # --- Bottom sheets ---------------------------------------------------------
 
-func _open_skins() -> void:
+func _open_skins(tab := SkinsPanel.Tab.SKINS) -> void:
 	var p := SkinsPanel.new()
+	p.tab = tab
 	p.changed.connect(func(): _logo.queue_redraw())
 	_open_sheet(p)
 

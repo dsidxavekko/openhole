@@ -838,6 +838,7 @@ func _init() -> void:
 	_test_team()
 	_test_challenge()
 	_test_perks()
+	_test_cosmetics()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -1185,3 +1186,32 @@ func _test_perks() -> void:
 	_check(composes, "Magnet perk is stronger than the own pull and weaker than the bonus, at every level")
 	plain.free()
 	perked.free()
+
+
+func _test_cosmetics() -> void:
+	print("Cosmetics")
+	_check(Cosmetics.TRAILS.size() == Cosmetics.Trail.size() and Cosmetics.EFFECTS.size() == Cosmetics.Swallow.size(),
+		"one entry per enum value")
+	_check(SwallowStyle.MAX_AMOUNT.size() == Cosmetics.EFFECTS.size(), "every effect has a particle cap")
+	var names := {}
+	var csv := FileAccess.get_file_as_string("res://i18n/strings.csv")
+	for list in [Cosmetics.TRAILS, Cosmetics.EFFECTS]:
+		var all := {}
+		for i in list.size():
+			var need: Array = list[i].need
+			names[list[i].name] = true
+			_check(csv.contains("\n%s," % list[i].name), "%s is translated" % list[i].name)
+			_check(need[0] == "" or Cosmetics.NEED_TEXT.has(need[0]), "%s has condition text" % list[i].name)
+			if need[0] != "":
+				all[need[0]] = maxf(all.get(need[0], 0), need[1])
+				_check(not Cosmetics.unlocked_with(list, {need[0]: need[1] - 1}, i), "%s is locked below the goal" % list[i].name)
+				_check(Cosmetics.unlocked_with(list, {need[0]: need[1]}, i), "%s unlocks at the goal" % list[i].name)
+		_check(list[0].need[0] == "" and Cosmetics.unlocked_with(list, {}, 0), "the default is free")
+		for i in list.size():
+			_check(Cosmetics.unlocked_with(list, all, i), "%s can be unlocked" % list[i].name)
+		_check(Cosmetics.item(list, -1) == list[0] and Cosmetics.item(list, 99) == list[list.size() - 1],
+			"indexes out of range are clamped")
+	_check(names.size() == Cosmetics.TRAILS.size() + Cosmetics.EFFECTS.size(), "names are unique")
+	var lines := Cosmetics.new_lines({}, {"total_eaten": 1500})
+	_check(lines.size() == 2, "a trail and an effect unlocked together give two result lines")
+	_check(Cosmetics.new_lines({"total_eaten": 1500}, {"total_eaten": 1600}).is_empty(), "nothing is announced twice")

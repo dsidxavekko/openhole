@@ -42,6 +42,7 @@ func finish() -> void:
 	# A friend's Daily code must not touch the streak, missions or records.
 	var records := save and ChallengeRules.counts_for_records(GameState.challenge)
 	var stats_before := Skins.current_stats()
+	var cosmetics_before := Cosmetics.current_stats()
 	var ach_before := Achievements.current_stats()
 	var key := GameState.record_key()
 	var lines := []
@@ -136,6 +137,7 @@ func finish() -> void:
 		for i in Skins.unlocked_set(Skins.current_stats()):
 			if not before.has(i):
 				lines.append(tr("NEW_SKIN") % tr(Skins.get_skin(i).name))
+		lines.append_array(Cosmetics.new_lines(cosmetics_before, Cosmetics.current_stats()))
 		for i in Achievements.new_set(ach_before, Achievements.current_stats()):
 			var ach_name := Achievements.name_of(i)
 			lines.append(tr("NEW_ACHIEVEMENT") % ach_name)
