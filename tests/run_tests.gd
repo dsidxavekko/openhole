@@ -846,5 +846,68 @@ func _init() -> void:
 			_check(Skins.unlocked_with({"weekly_done": n[1]}, i) and not Skins.unlocked_with({}, i), "weekly skin %d unlocks" % i)
 	_check(weekly_skins == 2 and Skins.get_skin(Skins.count() - 1).name == "SKIN_EMERALD", "weekly skins are appended last")
 
+	_test_ghost()
+
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
+
+
+func _test_ghost() -> void:
+	print("Ghost")
+	var run := GhostRun.new()
+	run.key = GhostRun.city_key("solo", 5, 1, 5, 120.0)
+	_check(run.key != GhostRun.city_key("solo", 5, 2, 5, 120.0) and run.key != GhostRun.city_key("solo", 6, 1, 5, 120.0)
+		and run.key != GhostRun.city_key("daily_5", 5, 1, 5, 120.0) and run.key != GhostRun.city_key("solo", 5, 1, 6, 120.0)
+		and run.key != GhostRun.city_key("solo", 5, 1, 5, 90.0), "every city property changes the key")
+	for i in 6:
+		run.record(i * GhostRun.STEP + 0.0001, i * 2.0, -i * 2.0, 1.0 + i * 0.2, i * 4.0)
+	run.finish(1.1, 11.0, -11.0, 2.1, 30.0)
+	_check(run.count() == 7 and is_equal_approx(run.duration, 1.1), "five samples a second and a closing one")
+	var mid := run.state_at(0.3)
+	_check(absf(mid.x - 3.0) < 0.02 and absf(mid.y + 3.0) < 0.02 and absf(mid.z - 1.3) < 0.02 and absf(mid.w - 6.0) < 0.02, "the state is interpolated")
+	_check(absf(run.state_at(1.05).x - 10.5) < 0.02, "the short last segment interpolates")
+	_check(run.state_at(-1.0).x == 0.0 and absf(run.state_at(99.0).w - 30.0) < 0.01, "both ends are held")
+	var bytes := run.encode()
+	var back := GhostRun.decode(bytes)
+	_check(back != null and back.key == run.key and back.count() == run.count()
+		and back.state_at(0.5) == run.state_at(0.5) and back.final_percent == 30.0, "a run survives a round trip")
+	var all_cut := true
+	for n in bytes.size():
+		all_cut = all_cut and GhostRun.decode(bytes.slice(0, n)) == null
+	_check(all_cut, "every truncated run is refused")
+	var runs: Array[GhostRun] = [run]
+	var file := GhostRun.pack(runs)
+	_check(GhostRun.unpack(file).size() == 1, "a file round trip")
+	var tolerant := true
+	for n in file.size():
+		tolerant = tolerant and GhostRun.unpack(file.slice(0, n)).is_empty()
+		var bad := file.duplicate()
+		bad[n] = bad[n] ^ 0x5A
+		# Only the run count may change without consequence.
+		tolerant = tolerant and (GhostRun.unpack(bad).is_empty() or n == 6 or n == 7)
+	_check(tolerant, "truncated and damaged files are ignored")
+	_check(GhostRun.unpack("[settings]\nvolume=0.8\n".to_utf8_buffer()).is_empty(), "a foreign file is ignored")
+
+	var path := "user://test_ghosts.bin"
+	DirAccess.remove_absolute(path)
+	_check(GhostRun.find(path, run.key) == null, "no file, no ghost")
+	_check(GhostRun.submit(path, run) and GhostRun.find(path, run.key) != null, "the first run is kept")
+	var worse := _ghost_of(run.key, 20.0)
+	_check(not GhostRun.submit(path, worse) and GhostRun.find(path, run.key).final_percent == 30.0, "a worse run is not")
+	_check(GhostRun.submit(path, _ghost_of(run.key, 40.0)) and GhostRun.load_all(path).size() == 1, "a better run replaces it")
+	GhostRun.submit(path, _ghost_of("daily_1|a", 5.0))
+	for i in 20:
+		GhostRun.submit(path, _ghost_of("solo|%d" % i, 5.0))
+	_check(GhostRun.load_all(path).size() == GhostRun.KEEP_SOLO + 1 and GhostRun.find(path, "daily_1|a") != null
+		and GhostRun.find(path, "solo|19") != null and GhostRun.find(path, "solo|0") == null, "old runs are capped, Daily apart")
+	FileAccess.open(path, FileAccess.WRITE).store_string("garbage")
+	_check(GhostRun.load_all(path).is_empty() and GhostRun.submit(path, run), "a garbage file is replaced")
+	DirAccess.remove_absolute(path)
+
+
+func _ghost_of(key: String, percent: float) -> GhostRun:
+	var run := GhostRun.new()
+	run.key = key
+	run.record(0.5, 0.0, 0.0, 1.0, 0.0)
+	run.finish(1.0, 1.0, 1.0, 1.0, percent)
+	return run

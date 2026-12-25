@@ -202,3 +202,11 @@ WEEKLY_DONE_COUNT,Weekly challenges done: %d,Виконано викликів �
 NEED_WEEKLY,Weekly challenges: %d,Викликів тижня: %d
 SKIN_COBALT,Cobalt,Кобальт
 SKIN_EMERALD,Emerald,Смарагд
+GHOST_SHOW,Ghost of best run,Примара найкращої гри
+GHOST_LABEL,GHOST,ПРИМАРА
+GHOST_AHEAD,Ahead of ghost: %.1f%%,Випереджаєш примару: %.1f%%
+GHOST_BEHIND,Behind ghost: %.1f%%,Відстаєш від примари: %.1f%%
+GHOST_BEATEN,You beat your ghost by %.1f%% (it had %.1f%%),Ти обіграв свою примару на %.1f%% (у неї %.1f%%)
+GHOST_LOST,Your ghost won by %.1f%% (it had %.1f%%),Примара перемогла на %.1f%% (у неї %.1f%%)
+GHOST_TIED,Level with your ghost: %.1f%%,Нарівні з примарою: %.1f%%
+SAME_MAP,Same map again,Та сама карта

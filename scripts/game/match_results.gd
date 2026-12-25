@@ -56,6 +56,7 @@ func finish() -> void:
 			lines.append(SoloGoals.progress_line(pct))
 			lines.append(tr("POINTS") % game.player.points)
 			_append_shift_stats(lines)
+			game.ghost.finish(lines, save)
 			if save:
 				record = Save.submit_record(key, pct)
 				if GameState.daily:
@@ -139,6 +140,11 @@ func finish() -> void:
 	var shared_score := int(round(snappedf(game._percent(), 0.1) * 10.0)) if game.mode == GameState.Mode.SOLO else game.player.points
 	var code := ShareCode.encode(letter, GameState.map_seed, shared_score)
 	var share_text := tr("SHARE_MESSAGE") % [ShareCode.score_text(letter, shared_score), code]
+	# A random Solo map would never come back for the ghost: offer this one again.
+	if game.mode == GameState.Mode.SOLO and not GameState.daily and GameState.random_seed:
+		game.hud.on_same_map = func():
+			GameState.replay_seed = true
+			game.hud.play_again.emit()
 	game.hud.show_results(title, lines, share_text)
 	var all_powerups := 0
 	var bot_shifts := 0

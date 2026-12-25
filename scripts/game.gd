@@ -81,6 +81,7 @@ var see_through := SeeThrough.new(self)
 var lesson := ShiftLesson.new(self)
 var crown := LeaderCrown.new(self)
 var results := MatchResults.new(self)
+var ghost := GhostReplay.new(self)
 
 
 func _ready() -> void:
@@ -133,6 +134,7 @@ func _ready() -> void:
 	hud.shift_pressed.connect(_player_shift)
 	hud.pause_pressed.connect(pause)
 	_update_hud()
+	ghost.start()
 	if mod != DailyMods.Kind.NONE:
 		hud.notice(tr(DailyMods.NAMES[mod]) + ": " + tr(DailyMods.DESCS[mod]), 4.0)
 	# `--tutorial` forces the lesson (dev/smoke) even if it was already seen.
@@ -417,6 +419,7 @@ func _physics_process(delta: float) -> void:
 		_frame_ms_sum += (now - _last_tick_us) / 1000.0
 		_frames += 1
 	_last_tick_us = now
+	ghost.step(delta)
 	_check_end()
 
 
