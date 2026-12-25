@@ -20,6 +20,9 @@ var _effects_label: Label
 var _combo_label: Label
 var _board_labels: Array[Label] = []
 var _info_label: Label
+var _ghost_label: Label
+## Set before show_results to offer a rematch on the same map.
+var on_same_map := Callable()
 var _notice: Label
 var _results: PanelContainer
 var _results_box: VBoxContainer
@@ -118,6 +121,11 @@ func _ready() -> void:
 	_info_label.position = Vector2(-280, 120)
 	_info_label.custom_minimum_size = Vector2(260, 0)
 	_root.add_child(_info_label)
+
+	# How far ahead of or behind the ghost, where Solo has no leaderboard.
+	_ghost_label = UiTheme.label("", 24, HORIZONTAL_ALIGNMENT_LEFT, 700)
+	_ghost_label.position = Vector2(16, 250)
+	_root.add_child(_ghost_label)
 
 	# Kill feed: the last hole-vs-hole events, right under the info label.
 	_feed_box = VBoxContainer.new()
@@ -405,6 +413,11 @@ func set_info(text: String) -> void:
 	_info_label.text = text
 
 
+func set_ghost(text: String, ahead: bool) -> void:
+	_ghost_label.text = text
+	_ghost_label.modulate = Color("80ed99") if ahead else Color("ff9b9e")
+
+
 ## One short line in the kill feed (top-right), tinted with the killer's colour.
 func feed(text: String, color: Color) -> void:
 	var l := UiTheme.label(text, 20, HORIZONTAL_ALIGNMENT_LEFT, 600)
@@ -544,6 +557,7 @@ func show_results(title: String, lines: Array, share_text := "") -> void:
 	_zone_label.text = ""
 	_notice.text = ""
 	_combo_label.text = ""
+	_ghost_label.text = ""
 	_hint.visible = false
 	UiTheme.trim_rows(_feed_box, 0)
 	_pointers.pointers = []
@@ -572,6 +586,8 @@ func show_results(title: String, lines: Array, share_text := "") -> void:
 			DisplayServer.clipboard_set(share_text)
 			share.text = tr("SHARE_COPIED"))
 		_results_box.add_child(share)
+	if on_same_map.is_valid():
+		_results_box.add_child(_button(tr("SAME_MAP"), on_same_map))
 	_results_box.add_child(_button(tr("PLAY_AGAIN"), func(): play_again.emit()))
 	_results_box.add_child(_button(tr("MENU"), func(): to_menu.emit()))
 	_results.visible = true

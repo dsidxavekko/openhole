@@ -97,6 +97,7 @@ func _build() -> void:
 		Sfx.play("ui"))
 	_row(tr("RANDOM_MAP"), random)
 	_row(tr("SEED"), seed_edit)
+	_toggle(tr("GHOST_SHOW"), "ghost", "ghost")
 
 
 func _row(text: String, control: Control) -> void:

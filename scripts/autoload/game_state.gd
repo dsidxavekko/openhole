@@ -27,6 +27,8 @@ var mode: int = Mode.CLASSIC
 var map_theme: int = MapTheme.CITY
 var random_seed := true
 var map_seed := 1
+## One-shot: the next match reuses `map_seed` although maps are random.
+var replay_seed := false
 ## Daily challenge: Solo on a map that is the same for everyone on that date.
 var daily := false
 ## Day key the running match started on, 0 outside a match. Everything about a
@@ -48,6 +50,8 @@ var skin := 0
 var graphics := 2
 var left_handed := false
 var flashes := true
+## Solo and Daily show the best run on the same city as a ghost.
+var ghost := true
 var joystick_size := JoystickPrefs.DEFAULT
 var joystick_gain := JoystickPrefs.DEFAULT
 ## Achievements unlocked in the last match, shown as a toast in the menu.
@@ -81,6 +85,7 @@ func _ready() -> void:
 	graphics = clampi(Save.get_setting("graphics", GraphicsQuality.Level.HIGH), 0, GraphicsQuality.KEYS.size() - 1)
 	left_handed = Save.get_setting("left_handed", false)
 	flashes = Save.get_setting("flashes", true)
+	ghost = Save.get_setting("ghost", true)
 	joystick_size = JoystickPrefs.clamp_index(Save.get_setting("joystick_size", JoystickPrefs.DEFAULT))
 	joystick_gain = JoystickPrefs.clamp_index(Save.get_setting("joystick_gain", JoystickPrefs.DEFAULT))
 	# Dev helper for screenshots: "-- --quality=low|medium|high".
@@ -244,8 +249,9 @@ func match_theme() -> int:
 func resolve_seed() -> int:
 	if daily:
 		map_seed = daily_seed()
-	elif random_seed:
+	elif random_seed and not replay_seed:
 		map_seed = randi() % 1000000
+	replay_seed = false
 	return map_seed
 
 
