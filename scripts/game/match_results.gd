@@ -154,5 +154,6 @@ func finish() -> void:
 		game.player.points, game.eaten_count, game.total_count, game._percent(), game.eaten_count, game.eaten_points, game.total_points, game.player.level, game.player.powerups_taken, all_powerups, game.traffic.movers.size(),
 		game._flung.size(), game._best_item, game.demolition.fractured, game.demolition.debris_peak, game._frame_ms_sum / maxf(game._frames, 1),
 		game.player.shifts_used, game.player.holes_eaten_shifted, game._shift_chain_max, bot_shifts])
-	if GameState.autoplay:
+	# A pending dev screenshot (of this very screen) quits the game itself.
+	if GameState.autoplay and not Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--screenshot=")):
 		game.get_tree().quit()
