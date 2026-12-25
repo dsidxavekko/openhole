@@ -202,3 +202,17 @@ WEEKLY_DONE_COUNT,Weekly challenges done: %d,Виконано викликів �
 NEED_WEEKLY,Weekly challenges: %d,Викликів тижня: %d
 SKIN_COBALT,Cobalt,Кобальт
 SKIN_EMERALD,Emerald,Смарагд
+CHALLENGE_BUTTON,Play a friend's code,Зіграти код друга
+CHALLENGE_TITLE,Friend's code,Код друга
+CHALLENGE_HINT,"Type the code or paste the whole message","Введи код або встав усе повідомлення"
+CHALLENGE_PASTE,Paste,Вставити
+CHALLENGE_PLAY,Play,Грати
+CHALLENGE_INVALID,This is not a valid code.,Це недійсний код.
+CHALLENGE_NEWER,This code needs a newer version of the game.,Для цього коду потрібна новіша версія гри.
+CHALLENGE_GOAL,Beat %s,Побий %s
+CHALLENGE_BEATEN,Goal beaten!,Ціль побито!
+CHALLENGE_WON,Challenge won!,Виклик виграно!
+CHALLENGE_LOST,Challenge lost,Виклик програно
+CHALLENGE_TIED,A tie!,Нічия!
+CHALLENGE_COMPARE,You: %s · Goal: %s,Ти: %s · Ціль: %s
+CHALLENGE_DAILY_NOTE,A Daily played from a code does not count for your streak or records.,Щоденний виклик із коду не враховується в серії та рекордах.

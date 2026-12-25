@@ -39,6 +39,8 @@ func finish() -> void:
 	game._update_hud()
 	# Smoke runs must not touch the player's records; --save-run is for testing them.
 	var save := not GameState.autoplay or "--save-run" in OS.get_cmdline_user_args()
+	# A friend's Daily code must not touch the streak, missions or records.
+	var records := save and ChallengeRules.counts_for_records(GameState.challenge)
 	var stats_before := Skins.current_stats()
 	var ach_before := Achievements.current_stats()
 	var key := GameState.record_key()
@@ -56,7 +58,7 @@ func finish() -> void:
 			lines.append(SoloGoals.progress_line(pct))
 			lines.append(tr("POINTS") % game.player.points)
 			_append_shift_stats(lines)
-			if save:
+			if records:
 				record = Save.submit_record(key, pct)
 				if GameState.daily:
 					if DailyMods.counts_for_solo(GameState.daily_mod()):
@@ -74,7 +76,7 @@ func finish() -> void:
 			title = tr("YOU_WIN") if place == 1 else tr("PLACE") % place
 			lines.append(tr("POINTS") % game.player.points)
 			_append_shift_stats(lines)
-			if save:
+			if records:
 				record = Save.submit_record(key, game.player.points)
 		GameState.Mode.BATTLE:
 			var place := 1
@@ -88,7 +90,7 @@ func finish() -> void:
 			title = tr("YOU_WIN") if place == 1 else tr("PLACE") % place
 			lines.append(tr("POINTS") % game.player.points)
 			_append_shift_stats(lines)
-			if save:
+			if records:
 				if place == 1:
 					Save.add_counter("battle_wins")
 				record = Save.submit_record(key, game.player.points)
@@ -105,7 +107,7 @@ func finish() -> void:
 			Save.add_counter("shift_kills", game.player.holes_eaten_shifted)
 		if game.player.leaders_eaten > 0:
 			Save.add_counter("leaders_eaten", game.player.leaders_eaten)
-		var missions := DailyMissions.for_seed(GameState.daily_seed())
+		var missions := DailyMissions.for_seed(GameState.daily_seed()) if records else []
 		var done_before := GameState.missions_mask()
 		var match_stats := {"eaten": game.eaten_count, "combo": game.player.best_combo,
 			"shift_kills": game.player.holes_eaten_shifted, "powerups": game.player.powerups_taken,
@@ -133,11 +135,13 @@ func finish() -> void:
 			GameState.pending_achievements.append(ach_name)
 	if not GameState.daily:
 		lines.append(tr("MAP_SEED") % GameState.map_seed)
+	title = game.goal.finish(title, lines)
 	Sfx.music("")
 	Sfx.play("end")
-	var letter := ShareCode.letter_for(GameState.mode_key(), GameState.daily)
-	var shared_score := int(round(snappedf(game._percent(), 0.1) * 10.0)) if game.mode == GameState.Mode.SOLO else game.player.points
-	var code := ShareCode.encode(letter, GameState.map_seed, shared_score)
+	var letter := ShareCode.letter_for(GameState.mode_key(), GameState.daily or ChallengeRules.is_daily(GameState.challenge))
+	var shared_score := ShareCode.score_of(game.mode == GameState.Mode.SOLO, game._percent(), game.player.points)
+	var code := ShareCode.encode(letter, GameState.map_seed, shared_score, GameState.match_theme(),
+		GameState.difficulty, GameState.bot_count)
 	var share_text := tr("SHARE_MESSAGE") % [ShareCode.score_text(letter, shared_score), code]
 	game.hud.show_results(title, lines, share_text)
 	var all_powerups := 0
