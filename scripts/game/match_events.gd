@@ -1,6 +1,6 @@
 class_name MatchEvents
 extends RefCounted
-## One surprise in the middle of a Classic or Battle match: a golden truck, a
+## One surprise in the middle of a match with rivals: a golden truck, a
 ## meteor or a fallen giant robot. All of it is extra food: it never counts
 ## towards the city. Rules are in EventRules, bodies in EventProps.
 
@@ -127,6 +127,10 @@ func _rail_line() -> int:
 	return TrainRules.line_index(game._blocks()) if game.train != null else -1
 
 
+func _has_water() -> bool:
+	return game.port_edge < INF
+
+
 ## In Battle only places inside the zone, with room to spare.
 func _in_play(p: Vector3, margin: float) -> bool:
 	if game.mode != GameState.Mode.BATTLE:
@@ -137,13 +141,12 @@ func _in_play(p: Vector3, margin: float) -> bool:
 ## A random point in the middle of a road segment, `near`..`far` from the player.
 ## In Battle, or when nothing fits, the closest candidate inside the zone wins.
 func _road_spot(near: float, far: float, margin: float) -> Vector3:
-	var best := Vector3(_line(_lines() / 2), 0, _line(_lines() / 2) - CityGen.PITCH / 2.0)
+	var columns := EventRules.road_columns(_lines(), _rail_line(), _has_water())
+	var best := Vector3(_line(columns[columns.size() / 2]), 0, _line(_lines() / 2) - CityGen.PITCH / 2.0)
 	var best_off := INF
 	for i in 40:
-		var x := _rng.randi() % _lines()
+		var x := columns[_rng.randi() % columns.size()]
 		var z := _rng.randi() % (_lines() - 1)
-		if x == _rail_line():
-			continue
 		var p := Vector3(_line(x), 0, _line(z) + CityGen.PITCH / 2.0)
 		if not _in_play(p, margin):
 			continue
@@ -198,7 +201,12 @@ func _drive(delta: float) -> void:
 	if _truck_time <= 0.0:
 		_leave()
 		return
-	_truck_left -= EventRules.TRUCK_SPEED * delta
+	var step := EventRules.TRUCK_SPEED * delta
+	if game.train != null and _truck_dir.x != 0:
+		# Waits for the train like any car.
+		var s := _truck.position.x * _truck_dir.x
+		step = game.train.limit(_truck.position.z, _truck_dir.x, s, _truck.extent * 0.5, s + step, 0.0) - s
+	_truck_left -= step
 	if _truck_left <= 0.0:
 		_truck_node += _truck_dir
 		_truck_left += CityGen.PITCH
@@ -214,7 +222,7 @@ func _drive(delta: float) -> void:
 
 ## A random turn, preferring those that keep it inside the Battle zone.
 func _next_turn() -> Vector2i:
-	var turns := EventRules.truck_turns(_truck_node, _truck_dir, _lines(), _rail_line())
+	var turns := EventRules.truck_turns(_truck_node, _truck_dir, _lines(), _rail_line(), _has_water())
 	var inside := turns.filter(func(d: Vector2i) -> bool:
 		var n := _truck_node + d
 		return _in_play(Vector3(_line(n.x), 0, _line(n.y)), 4.0))
@@ -326,9 +334,13 @@ func _shove(h: Hole) -> void:
 		return
 	h.slow_timer = EventRules.METEOR_SLOW_TIME
 	var push := (out / dist if dist > 0.1 else Vector3.RIGHT) * EventRules.push_distance(dist)
-	var to := game.clamp_to_play_area(h.position + push)
+	# Only the map edge stops it: the zone limit would pull in a hole outside it.
+	var to := h.position + push
+	to.x = clampf(to.x, -game.bound, game.bound)
+	to.z = clampf(to.z, -game.bound, game.bound)
 	for o in game.holes:
-		if o != h and o.alive and o.radius > h.radius * HoleRules.EAT_HOLE_RATIO \
+		if o != h and o.alive and not h.is_ally(o) \
+				and (o.is_shifted() or o.radius > h.radius * HoleRules.EAT_HOLE_RATIO) \
 				and Vector2(o.position.x - to.x, o.position.z - to.z).length() < o.radius + 1.0:
 			return
 	_shoves.append([h, (to - h.position) / 0.3, 0.3])

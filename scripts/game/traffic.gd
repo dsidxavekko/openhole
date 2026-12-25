@@ -117,9 +117,9 @@ func step(delta: float) -> void:
 			elif not horizontal and absf(p.z) > game.half_extent - 2.0 and signf(p.z) == dsign:
 				p.z -= dsign * (game.half_extent * 2.0 - 4.0)
 				wrapped = true
-			# A queue at a closed crossing can reach the map edge: wait there
+			# A queue at a closed crossing or behind an event can reach the map edge: wait there
 			# instead of reappearing inside it.
-			if wrapped and (game.train != null or game.port_edge < INF) and _lane_tail(list) < p.dot(fwd) + half_len + 1.5:
+			if wrapped and (game.train != null or game.port_edge < INF or not game.events.blockers.is_empty()) and _lane_tail(list) < p.dot(fwd) + half_len + 1.5:
 				p = e.position
 				wrapped = false
 			e.position = p

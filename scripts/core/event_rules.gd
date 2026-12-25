@@ -59,14 +59,27 @@ static func push_distance(dist: float, reach := METEOR_REACH) -> float:
 	return METEOR_PUSH * clampf(1.0 - dist / reach, 0.0, 1.0)
 
 
+## North-south roads an event may use, out of `lines`: never the railway
+## (`closed_x`), and in the port not the last one, which is water.
+static func road_columns(lines: int, closed_x: int, has_water: bool) -> Array[int]:
+	var out: Array[int] = []
+	for x in (lines - 1 if has_water else lines):
+		if x != closed_x:
+			out.append(x)
+	return out
+
+
 ## Ways out of crossing `node` for a truck that arrived heading `heading`, on a
 ## grid of `lines` x `lines` roads. No U-turn unless there is nothing else;
-## `closed_x` is a north-south road it never drives along (the railway).
-static func truck_turns(node: Vector2i, heading: Vector2i, lines: int, closed_x := -1) -> Array[Vector2i]:
+## `closed_x` is a north-south road it never drives along (the railway), and
+## `has_water` takes away the last one (the port).
+static func truck_turns(node: Vector2i, heading: Vector2i, lines: int, closed_x := -1,
+		has_water := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	var columns := lines - 1 if has_water else lines
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var n := node + d
-		if d == -heading or n.x < 0 or n.y < 0 or n.x >= lines or n.y >= lines:
+		if d == -heading or n.x < 0 or n.y < 0 or n.x >= columns or n.y >= lines:
 			continue
 		if d.y != 0 and node.x == closed_x:
 			continue
