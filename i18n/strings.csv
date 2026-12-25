@@ -202,3 +202,13 @@ WEEKLY_DONE_COUNT,Weekly challenges done: %d,Виконано викликів �
 NEED_WEEKLY,Weekly challenges: %d,Викликів тижня: %d
 SKIN_COBALT,Cobalt,Кобальт
 SKIN_EMERALD,Emerald,Смарагд
+PERK_NONE,No perk,Без перка
+PERK_NONE_DESC,Pick a perk (not used in Daily),Оберіть перк (не діє в щоденному)
+PERK_SHIFT,Shift+,Shift+
+PERK_SHIFT_DESC,Shift lasts 1 s longer · own records,Shift триває на 1 с довше · окремі рекорди
+PERK_LEVEL,Level 2,Рівень 2
+PERK_LEVEL_DESC,Start at level 2 · own records,Старт із 2 рівня · окремі рекорди
+PERK_MAGNET,Magnet,Магніт
+PERK_MAGNET_DESC,Stronger pull of your own hole · own records,Ваша діра притягує сильніше · окремі рекорди
+PERK_ACTIVE,Perk: %s,Перк: %s
+PERK_RESULT,Perk: %s (separate records),Перк: %s (окремі рекорди)

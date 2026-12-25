@@ -31,6 +31,10 @@ var powerups_taken := 0
 var shift_cooldown := 0.0
 var shifts_used := 0
 var holes_eaten_shifted := 0
+## Perk numbers (see Perks); bots keep the defaults.
+var shift_bonus := 0.0
+var magnet_reach := 1.0
+var magnet_pull := 1.0
 ## Crowned holes swallowed (counted for the player only).
 var leaders_eaten := 0
 ## Seconds left of a quick resize (Shift start and end are near-instant).
@@ -241,12 +245,16 @@ func shift_ready() -> bool:
 func start_shift() -> bool:
 	if not shift_ready():
 		return false
-	effects[Powerup.Kind.SHIFT] = Powerup.DURATIONS[Powerup.Kind.SHIFT]
+	effects[Powerup.Kind.SHIFT] = shift_duration()
 	shifts_used += 1
 	_fast_resize = 0.25
 	target_radius = _wanted_radius()
 	_update_ring()
 	return true
+
+
+func shift_duration() -> float:
+	return Powerup.DURATIONS[Powerup.Kind.SHIFT] + shift_bonus
 
 
 ## Shielded and shifted holes cannot be eaten.
@@ -267,11 +275,11 @@ func give_effect(kind: int, seconds: float) -> void:
 func magnet_radius() -> float:
 	if has_effect(Powerup.Kind.MAGNET):
 		return radius + minf(radius * 1.5 + 8.0, 20.0)
-	return radius + minf(radius * 0.6 + 1.5, 8.0)
+	return radius + minf(radius * 0.6 + 1.5, 8.0) * magnet_reach
 
 
 func magnet_strength() -> float:
-	return 18.0 if has_effect(Powerup.Kind.MAGNET) else 6.0
+	return 18.0 if has_effect(Powerup.Kind.MAGNET) else 6.0 * magnet_pull
 
 
 ## How far past the rim a falling thing still counts as "in this hole".

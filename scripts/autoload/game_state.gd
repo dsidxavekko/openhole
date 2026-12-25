@@ -48,6 +48,8 @@ var skin := 0
 var graphics := 2
 var left_handed := false
 var flashes := true
+## Perk picked in the menu (a Perks id); matches ask active_perk().
+var perk := Perks.NONE
 var joystick_size := JoystickPrefs.DEFAULT
 var joystick_gain := JoystickPrefs.DEFAULT
 ## Achievements unlocked in the last match, shown as a toast in the menu.
@@ -90,6 +92,12 @@ func _ready() -> void:
 	# Dev helper for screenshots: "-- --left-handed" previews the mirrored HUD.
 	if "--left-handed" in OS.get_cmdline_user_args():
 		left_handed = true
+	# Smoke runs ignore the saved perk. Dev flag, not saved: "-- --perk=shift|level|magnet".
+	if not autoplay:
+		perk = Perks.valid(str(Save.get_setting("perk", Perks.NONE)))
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--perk="):
+			perk = Perks.valid(arg.trim_prefix("--perk=").to_lower())
 	if not Skins.is_unlocked(skin):
 		skin = 0
 	apply_volume()
@@ -146,9 +154,17 @@ func mode_key() -> String:
 	return MODE_KEYS[mode]
 
 
-## Key for records: daily runs have their own record per date.
+## The perk that applies to the match being set up or played. Everything about
+## perks asks here: add further bans to this condition.
+func active_perk() -> String:
+	var banned := daily
+	return Perks.NONE if banned else perk
+
+
+## Key for records: daily runs have their own record per date, perk matches
+## their own per perk.
 func record_key() -> String:
-	return daily_key() if daily else mode_key()
+	return daily_key() if daily else Perks.record_key(mode_key(), active_perk())
 
 
 func daily_key() -> String:

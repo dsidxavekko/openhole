@@ -89,11 +89,12 @@ func finish() -> void:
 			lines.append(tr("POINTS") % game.player.points)
 			_append_shift_stats(lines)
 			if save:
-				if place == 1:
+				if place == 1 and Perks.counts_for_wins(game.perk.id):
 					Save.add_counter("battle_wins")
 				record = Save.submit_record(key, game.player.points)
 	if record:
 		lines.append(tr("NEW_RECORD"))
+	game.perk.append_result(lines)
 	lines.append(tr("EATEN_COUNT") % game.eaten_count)
 	_append_highlights(lines)
 	if save:
