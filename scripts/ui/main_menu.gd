@@ -163,6 +163,11 @@ func _build() -> void:
 	_cards.add_theme_constant_override("separation", 20)
 	box.add_child(_cards)
 	_fill_cards()
+	var perks := PerkPicker.new()
+	perks.changed.connect(func():
+		if not _starting:
+			_fill_cards(false))
+	box.add_child(perks)
 
 	var weekly := GameState.weekly_status()
 	var hint := UiTheme.label(("✓  " if weekly.progress >= weekly.need else "")
@@ -212,7 +217,7 @@ func _make_logo() -> Control:
 	return row
 
 
-func _fill_cards() -> void:
+func _fill_cards(animate := true) -> void:
 	for c in _cards.get_children():
 		c.queue_free()
 	var daily_best := Save.get_record(GameState.daily_key())
@@ -229,7 +234,7 @@ func _fill_cards() -> void:
 			"right": daily_right,
 			"go": _start.bind(GameState.Mode.SOLO, true)},
 		{"title": tr("MODE_CLASSIC"), "desc": tr("DESC_CLASSIC") % GameState.bot_count, "color": UiTheme.CARD_CLASSIC,
-			"icon": "classic", "right": _best("%d" % int(Save.get_record("classic"))),
+			"icon": "classic", "right": _best("%d" % int(_mode_record("classic"))),
 			"go": _start.bind(GameState.Mode.CLASSIC, false)},
 		{"title": tr("MODE_SOLO"), "desc": tr("DESC_SOLO"), "color": UiTheme.CARD_SOLO, "icon": "solo",
 			"right": _best_solo(), "go": _start.bind(GameState.Mode.SOLO, false)},
@@ -239,12 +244,15 @@ func _fill_cards() -> void:
 	for i in specs.size():
 		var card := _card(specs[i])
 		_cards.add_child(card)
+		if not animate:
+			continue
 		# Cards fly in one after another.
 		card.modulate.a = 0.0
 		var tw := card.create_tween()
 		tw.tween_interval(0.06 * i)
 		tw.tween_property(card, "modulate:a", 1.0, 0.25)
-	_focus_first_card.call_deferred()
+	if animate:
+		_focus_first_card.call_deferred()
 
 
 ## Keyboard/gamepad start on the first mode card (the ring stays hidden for touch).
@@ -265,9 +273,14 @@ func _best(value: String) -> String:
 	return tr("BEST") % value if value != "0" and value != "0.0%" else ""
 
 
+## The record the next match of this mode is up against: perks have their own.
+func _mode_record(mode_key: String) -> float:
+	return Save.get_record(Perks.record_key(mode_key, GameState.perk))
+
+
 ## Solo best with the medal it earns, e.g. "Best: 52.4% · Silver".
 func _best_solo() -> String:
-	var pct: float = Save.get_record("solo")
+	var pct := _mode_record("solo")
 	if pct <= 0.0:
 		return ""
 	var text: String = tr("BEST") % ("%.1f%%" % pct)
