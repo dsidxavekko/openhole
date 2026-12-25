@@ -93,6 +93,11 @@ func finish() -> void:
 				if place == 1:
 					Save.add_counter("battle_wins")
 				record = Save.submit_record(key, game.player.points)
+		GameState.Mode.TEAM:
+			title = game.team.finish(lines, save)
+			_append_shift_stats(lines)
+			if save:
+				record = Save.submit_record(key, game.player.points)
 	if record:
 		lines.append(tr("NEW_RECORD"))
 	lines.append(tr("EATEN_COUNT") % game.eaten_count)
@@ -156,5 +161,6 @@ func finish() -> void:
 		game.player.points, game.eaten_count, game.total_count, game._percent(), game.eaten_count, game.eaten_points, game.total_points, game.player.level, game.player.powerups_taken, all_powerups, game.traffic.movers.size(),
 		game._flung.size(), game._best_item, game.demolition.fractured, game.demolition.debris_peak, game._frame_ms_sum / maxf(game._frames, 1),
 		game.player.shifts_used, game.player.holes_eaten_shifted, game._shift_chain_max, bot_shifts])
-	if GameState.autoplay:
+	# Dev helper: "--shot-results" stays on this screen for a --screenshot.
+	if GameState.autoplay and not OS.get_cmdline_user_args().has("--shot-results"):
 		game.get_tree().quit()

@@ -27,6 +27,8 @@ func _ready() -> void:
 	_row(box, tr("STATS_CITY") % int(Save.get_record("total_eaten")))
 	_row(box, tr("STATS_SHIFT_KILLS") % int(Save.get_record("shift_kills")))
 	_row(box, tr("STATS_BATTLE_WINS") % int(Save.get_record("battle_wins")))
+	_row(box, tr("STATS_TEAM_WINS") % int(Save.get_record("team_wins")))
+	_row(box, tr("STATS_BEST_TEAM") % int(Save.get_record("team")))
 	_row(box, tr("STATS_BEST_CLASSIC") % int(Save.get_record("classic")))
 	_row(box, tr("STATS_BEST_SOLO") % Save.get_record("solo"))
 	_row(box, tr("STATS_STREAK") % GameState.daily_streak())

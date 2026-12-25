@@ -245,7 +245,7 @@ func _maybe_shift() -> void:
 	var victim: Hole = null
 	var best_d := INF
 	for o in game.holes:
-		if o == hole or not o.alive:
+		if o == hole or not o.alive or hole.is_ally(o):
 			continue
 		var d: float = o.position.distance_to(hole.position)
 		if o.can_be_eaten() and HoleRules.can_shift_dive(hole.radius, o.radius, d) and d < best_d:

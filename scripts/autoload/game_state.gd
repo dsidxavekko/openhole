@@ -3,14 +3,14 @@ extends Node
 
 signal graphics_changed
 
-enum Mode { CLASSIC, SOLO, BATTLE }
+enum Mode { CLASSIC, SOLO, BATTLE, TEAM }
 enum MapTheme { CITY, SUBURB, NIGHT, MEXICO, WINTER, RAILWAY, PORT }
 enum Difficulty { EASY, NORMAL, HARD }
 
 ## tr() keys per MapTheme value, in order.
 const THEME_KEYS := ["THEME_CITY", "THEME_SUBURB", "THEME_NIGHT", "THEME_MEXICO", "THEME_WINTER", "THEME_RAILWAY", "THEME_PORT"]
 
-const MODE_KEYS := ["classic", "solo", "battle"]
+const MODE_KEYS := ["classic", "solo", "battle", "team"]
 const DIFFICULTY_KEYS := ["DIFF_EASY", "DIFF_NORMAL", "DIFF_HARD"]
 ## Bot skill range and how soon bots start hunting other holes, per difficulty.
 const BOT_SKILL := [Vector2(0.2, 0.45), Vector2(0.3, 0.7), Vector2(0.6, 0.95)]
@@ -39,6 +39,8 @@ var autoplay := false
 
 # Options (saved).
 var bot_count := 7
+## Holes per side in the Team mode (2 or 3).
+var team_size := 2
 var difficulty: int = Difficulty.NORMAL
 var vibration := true
 var volume := 0.8
@@ -75,6 +77,11 @@ func _ready() -> void:
 		if arg.begins_with("--theme="):
 			map_theme = clampi(["city", "suburb", "night", "mexico", "winter", "railway", "port"].find(arg.trim_prefix("--theme=").to_lower()), 0, THEME_KEYS.size() - 1)
 	bot_count = clampi(Save.get_setting("bots", 7), MIN_BOTS, MAX_BOTS)
+	team_size = TeamRules.clamp_size(Save.get_setting("team_size", 2))
+	# Dev helper: "-- --team-size=2|3" without saving.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--team-size="):
+			team_size = TeamRules.clamp_size(arg.trim_prefix("--team-size=").to_int())
 	difficulty = clampi(Save.get_setting("difficulty", Difficulty.NORMAL), 0, 2)
 	vibration = Save.get_setting("vibration", true)
 	volume = Save.get_setting("volume", 0.8)

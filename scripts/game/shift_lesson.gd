@@ -57,7 +57,7 @@ func _make_target() -> Hole:
 	var best: Hole = null
 	var best_d := INF
 	for h in game.holes:
-		if h != game.player and h.alive and h.controller is BotAI:
+		if h != game.player and h.alive and not game.player.is_ally(h) and h.controller is BotAI:
 			var d := h.position.distance_to(game.player.position)
 			if d < best_d:
 				best = h

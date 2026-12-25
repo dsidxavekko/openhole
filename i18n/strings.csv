@@ -219,3 +219,15 @@ EVENT_TRUCK_EATEN,%s caught the golden truck,%s ковтає золоту ван
 EVENT_ROCK_EATEN,%s swallowed the meteorite,%s ковтає метеорит
 EVENT_BOSS_DONE,%s finished off the giant robot,%s доїдає велетенського робота
 EVENT_BOSS_BONUS,Robot cleared! +%d,Робота з'їдено! +%d
+MODE_TEAM,Team,Команди
+DESC_TEAM,Your team vs a bot team,Твоя команда проти ботів
+TEAM_VS,%dv%d,%d×%d
+TEAM_US,Us,Ми
+TEAM_THEM,Rivals,Суперники
+TEAM_WIN,Victory!,Перемога!
+TEAM_LOSS,Defeat,Поразка
+TEAM_DRAW,Draw,Нічия
+TEAM_SCORE,Team score: %d : %d,Рахунок команд: %d : %d
+TEAM_PART,Your part: %d points (%d%%),"Твій внесок: %d очок (%d%%)"
+STATS_TEAM_WINS,Team wins: %d,Командних перемог: %d
+STATS_BEST_TEAM,Best Team score: %d,Рекорд у командному режимі: %d

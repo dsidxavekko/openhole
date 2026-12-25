@@ -146,7 +146,7 @@ func _build() -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 44)
-	margin.add_theme_constant_override("margin_top", 70)
+	margin.add_theme_constant_override("margin_top", 40)
 	margin.add_theme_constant_override("margin_bottom", 20)
 	scroll.add_child(margin)
 	var box := VBoxContainer.new()
@@ -157,10 +157,10 @@ func _build() -> void:
 	var sub := UiTheme.label(tr("SUBTITLE"), 30, HORIZONTAL_ALIGNMENT_CENTER, 600)
 	sub.modulate = Color(1, 1, 1, 0.85)
 	box.add_child(sub)
-	box.add_child(_spacer(36))
+	box.add_child(_spacer(20))
 
 	_cards = VBoxContainer.new()
-	_cards.add_theme_constant_override("separation", 20)
+	_cards.add_theme_constant_override("separation", 14)
 	box.add_child(_cards)
 	_fill_cards()
 
@@ -235,9 +235,13 @@ func _fill_cards() -> void:
 			"right": _best_solo(), "go": _start.bind(GameState.Mode.SOLO, false)},
 		{"title": tr("MODE_BATTLE"), "desc": tr("DESC_BATTLE"), "color": UiTheme.CARD_BATTLE, "icon": "battle",
 			"right": tr("WINS") % int(Save.get_record("battle_wins")), "go": _start.bind(GameState.Mode.BATTLE, false)},
+		{"title": tr("MODE_TEAM"), "desc": tr("DESC_TEAM"), "color": UiTheme.CARD_TEAM, "icon": "team",
+			"right": tr("WINS") % int(Save.get_record("team_wins")), "go": _start.bind(GameState.Mode.TEAM, false)},
 	]
 	for i in specs.size():
-		var card := _card(specs[i])
+		var card: Control = _card(specs[i])
+		if specs[i].icon == "team":
+			card = _with_team_size(card)
 		_cards.add_child(card)
 		# Cards fly in one after another.
 		card.modulate.a = 0.0
@@ -245,6 +249,30 @@ func _fill_cards() -> void:
 		tw.tween_interval(0.06 * i)
 		tw.tween_property(card, "modulate:a", 1.0, 0.25)
 	_focus_first_card.call_deferred()
+
+
+## The Team card with the 2v2 / 3v3 switch beside it.
+func _with_team_size(card: Control) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(card)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(130, 150)
+	b.add_theme_font_size_override("font_size", 40)
+	UiTheme.style_button(b, UiTheme.card(UiTheme.CARD_TEAM), UiTheme.card(UiTheme.CARD_TEAM, true))
+	var label := func() -> String: return tr("TEAM_VS") % [GameState.team_size, GameState.team_size]
+	b.text = label.call()
+	b.pressed.connect(func():
+		if _starting:
+			return
+		Sfx.play("ui")
+		var next := TeamRules.SIZES.find(GameState.team_size) + 1
+		GameState.set_option("team_size", "team_size", TeamRules.SIZES[next % TeamRules.SIZES.size()])
+		b.text = label.call()
+		UiTheme.bounce(b))
+	row.add_child(b)
+	return row
 
 
 ## Keyboard/gamepad start on the first mode card (the ring stays hidden for touch).
@@ -569,6 +597,15 @@ class ModeIcon extends Control:
 		var ink := Color(1, 1, 1, 0.95)
 		var hole := Color(0.05, 0.03, 0.1)
 		match kind:
+			"team":
+				for dx in [-30.0, -6.0]:
+					draw_circle(c + Vector2(dx + 2, -14), 17.0, ink)
+					draw_circle(c + Vector2(dx + 2, -14), 11.0, hole)
+				var star := PackedVector2Array()
+				for i in 16:
+					star.append(c + Vector2(12, 20) + Vector2.from_angle(TAU * i / 16.0) * (26.0 if i % 2 == 0 else 17.0))
+				draw_colored_polygon(star, ink)
+				draw_circle(c + Vector2(12, 20), 12.0, hole)
 			"classic":
 				for spec in [[Vector2(-18, 12), 22.0], [Vector2(22, -6), 15.0], [Vector2(8, 30), 9.0]]:
 					draw_circle(c + spec[0], spec[1] + 4.0, ink)

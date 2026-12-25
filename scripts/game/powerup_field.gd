@@ -86,5 +86,5 @@ func _apply_instant(kind: int) -> void:
 		game._time_bonus += Powerup.TIME_BONUS
 		return
 	for o in game.holes:
-		if o != game.player and o.alive and o.controller is BotAI:
+		if o != game.player and o.alive and not game.player.is_ally(o) and o.controller is BotAI:
 			(o.controller as BotAI).freeze(Powerup.FREEZE_SECONDS)

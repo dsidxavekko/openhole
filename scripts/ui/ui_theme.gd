@@ -11,6 +11,7 @@ const PANEL := Color(0.08, 0.08, 0.16, 0.94)
 const CARD_CLASSIC := Color("1fb5a8")
 const CARD_SOLO := Color("f4a300")
 const CARD_BATTLE := Color("e5383b")
+const CARD_TEAM := Color("3f6fd8")
 const CARD_DAILY := Color("7b4fd6")
 
 static var _font_cache := {}
