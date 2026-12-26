@@ -1333,6 +1333,7 @@ func _test_explosives() -> void:
 	_check(station.has_meta("bonus"), "explosives are outside the city totals")
 	_check(HoleRules.radius_for_level(ExplosiveRules.STATION_TRIGGER_LEVEL) < station.fit_size,
 		"a station goes off before a hole can swallow it whole")
+	_check(not ExplosiveRules.sets_off_station(4) and ExplosiveRules.sets_off_station(5), "stations go off from level 5")
 	var parts := meshes.parts(factory, station)
 	var sum := 0
 	var overlap := false

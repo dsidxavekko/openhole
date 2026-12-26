@@ -199,8 +199,11 @@ func _light(c: Charge, delay: float, chain: Dictionary) -> void:
 	c.chain = chain
 
 
-func _new_chain(owner: Hole) -> Dictionary:
-	return {"owner": owner, "n": 0}
+## `strong` chains reach stations too. The level counts when the hole lights the
+## first charge; Shift blasts and the meteor (no owner) are always strong.
+func _new_chain(owner: Hole, strong := false) -> Dictionary:
+	return {"owner": owner, "n": 0,
+		"strong": strong or (owner != null and ExplosiveRules.sets_off_station(owner.level))}
 
 
 ## A blast at `origin` (of a charge, a Shift kill or the meteor) sets off the
@@ -213,7 +216,9 @@ func on_blast(origin: Vector3, reach: float, chain := {}) -> void:
 			continue
 		var delay := ExplosiveRules.chain_delay(d)
 		if chain.is_empty():
-			chain = _new_chain(null)
+			chain = _new_chain(null, true)
+		if c.kind == ExplosiveRules.Kind.STATION and not chain.strong:
+			continue
 		if not c.lit:
 			_light(c, delay, chain)
 		elif c.chain.n == 0 and not is_same(c.chain, chain):
@@ -243,7 +248,7 @@ func _watch(c: Charge, valid: bool) -> void:
 	elif c.kind == ExplosiveRules.Kind.STATION:
 		var rect := game._footprint(c.body)
 		for h in game.holes:
-			if h.alive and not h.is_shifted() and h.level >= ExplosiveRules.STATION_TRIGGER_LEVEL \
+			if h.alive and not h.is_shifted() and ExplosiveRules.sets_off_station(h.level) \
 					and rect.has_point(Vector2(h.position.x, h.position.z)):
 				_light(c, ExplosiveRules.FUSES[c.kind], _new_chain(h))
 				return
@@ -601,4 +606,4 @@ func _near_step(delta: float) -> void:
 				first = c
 				break
 		if first != null and not first.lit:
-			_light(first, ExplosiveRules.FUSES[first.kind], _new_chain(game.player))
+			_light(first, ExplosiveRules.FUSES[first.kind], _new_chain(game.player, true))

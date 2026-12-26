@@ -29,7 +29,8 @@ const THROW_FORCE := 0.5
 ## Past this many live chunks a blast stops breaking more buildings.
 const DEBRIS_ROOM := 150
 ## A station blows up under holes of this level and up: smaller ones could not
-## eat what it wrecks. Its cylinders and barrels react to any hole.
+## eat what it wrecks. The same goes for a chain started by a hole: cylinders and
+## barrels react to any hole, but set off a station only from this level.
 const STATION_TRIGGER_LEVEL := 5
 ## Things this far off a road are clear of traffic and rails.
 const ROAD_MARGIN := 0.2
@@ -74,3 +75,9 @@ static func _in_block(a: float, b: float, half: float, blocks: int) -> bool:
 		return false
 	var lo := -half + CityGen.ROAD + i * CityGen.PITCH
 	return a >= lo + ROAD_MARGIN and b <= lo + CityGen.BLOCK - ROAD_MARGIN
+
+
+## Whether a hole of `level` sets off a station, by driving under it or through
+## the cylinders beside it.
+static func sets_off_station(level: int) -> bool:
+	return level >= STATION_TRIGGER_LEVEL
