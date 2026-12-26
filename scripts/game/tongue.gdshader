@@ -4,7 +4,7 @@ shader_type spatial;
 // UV2.x = tongue index.
 render_mode unshaded, cull_disabled, shadows_disabled;
 
-const int TONGUES = 3;
+const int TONGUES = 6;
 
 uniform vec4 base[TONGUES];  // xyz = root deep in the hole, w = half width
 uniform vec4 bend[TONGUES];  // xyz = control point, w = sideways wave

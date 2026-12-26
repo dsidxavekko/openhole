@@ -6,12 +6,14 @@ extends Node3D
 ## move, so the skin gives no advantage. Three draw calls, buffers made once.
 
 const TONGUES := MawMesh.TONGUES
+## Tongues in use on Low graphics; the others stay folded away.
+const TONGUES_LOW := 3
 const TONGUE_SHADER := preload("res://scripts/game/tongue.gdshader")
 const OUTER_TEETH := 14
 const INNER_TEETH := 11
 ## Turns of the outer row, radians per second: calm, and while eating.
-const SPIN := 0.9
-const SPIN_EATING := 4.5
+const SPIN := 0.4
+const SPIN_EATING := 1.5
 ## Seconds a tongue holds on to something that does not come closer.
 const HOLD := 0.9
 ## Seconds between two looks around for things to grab.
@@ -26,6 +28,7 @@ var _inner: MeshInstance3D
 var _material: ShaderMaterial
 var _spin := SPIN
 var _look := 0.0
+var _used := TONGUES
 
 var _state := PackedInt32Array()
 var _timer := PackedFloat32Array()
@@ -98,15 +101,22 @@ func _process(delta: float) -> void:
 	var center := hole.get_global_transform_interpolated().origin
 	center.y = 0.0
 	var r := lerpf(hole.last_radius, hole.radius, Engine.get_physics_interpolation_fraction())
+	_used = TONGUES_LOW if GameState.graphics == GraphicsQuality.Level.LOW else TONGUES
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK_EVERY
 		if not hole.is_shifted():
 			_find_prey(center, r)
 	var busy := false
-	for i in TONGUES:
+	for i in _used:
 		_step_tongue(i, delta, center, r)
 		busy = busy or _state[i] == GRIP
+	for i in range(_used, TONGUES):
+		_prey[i] = null
+		_state[i] = REST
+		_base[i] = Vector4.ZERO
+		_bend[i] = Vector4.ZERO
+		_ends[i] = Vector4.ZERO
 	_material.set_shader_parameter("base", _base)
 	_material.set_shader_parameter("bend", _bend)
 	_material.set_shader_parameter("tip", _ends)
@@ -142,7 +152,7 @@ func _find_prey(center: Vector3, r: float) -> void:
 
 
 func _free_tongue() -> int:
-	for i in TONGUES:
+	for i in _used:
 		if _state[i] == REST or _state[i] == LICK:
 			return i
 	return -1
@@ -213,7 +223,7 @@ func _step_tongue(i: int, delta: float, center: Vector3, r: float) -> void:
 	var arc := root + (side * 0.45).limit_length(r * 0.5)
 	arc.y = tip.y + r * 0.9 + 0.9 if tip.y > -0.5 else lerpf(root.y, tip.y, 0.6)
 	var out := clampf((tip.y - root.y) / (r + 1.0), 0.0, 1.0)
-	_base[i] = Vector4(root.x, root.y, root.z, r * 0.17 + 0.05)
+	_base[i] = Vector4(root.x, root.y, root.z, r * 0.14 + 0.05)
 	_bend[i] = Vector4(arc.x, arc.y, arc.z, r * 0.12 * out)
 	_ends[i] = Vector4(tip.x, tip.y, tip.z, 0.0)
 

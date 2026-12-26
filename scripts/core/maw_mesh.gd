@@ -3,7 +3,7 @@ extends RefCounted
 ## Meshes of the Maw skin (see Maw): the rings of teeth and the tongues.
 
 ## Must match TONGUES in tongue.gdshader.
-const TONGUES := 3
+const TONGUES := 6
 const SEGMENTS := 14
 const SIDES := 8
 const ENAMEL := Color(0.96, 0.94, 0.86)
