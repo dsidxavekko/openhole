@@ -63,7 +63,8 @@ func duration() -> float:
 	return times[times.size() - 1] - times[0]
 
 
-func stop() -> void:
+## `back` returns the focus to the results screen (not when leaving the match).
+func stop(back := true) -> void:
 	if _stopped:
 		return
 	_stopped = true
@@ -74,7 +75,7 @@ func stop() -> void:
 	game.camera.position = _camera_was
 	get_tree().paused = _paused_was
 	game.replay.player_node = null
-	if is_instance_valid(game.hud.replay_button):
+	if back and is_instance_valid(game.hud.replay_button):
 		game.hud.replay_button.grab_focus.call_deferred()
 	queue_free()
 	# Dev smoke run: `--autoplay --replay` ends with the replay.
@@ -106,6 +107,7 @@ func _mesh(part: Array, xf: Transform3D, parent: Node3D) -> MeshInstance3D:
 	mi.mesh = part[0]
 	mi.material_override = part[2]
 	mi.cast_shadow = part[3]
+	mi.visibility_range_end = part[4]
 	mi.transform = xf
 	parent.add_child(mi)
 	return mi
@@ -202,7 +204,7 @@ func _build_overlay() -> void:
 		var leave: Signal = spec[1]
 		b.pressed.connect(func():
 			Sfx.play("ui")
-			stop()
+			stop(false)
 			leave.emit())
 		row.add_child(b)
 		_buttons.append(b)

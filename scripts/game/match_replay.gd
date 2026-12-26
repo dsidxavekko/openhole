@@ -12,6 +12,8 @@ const SHIFTED := 2
 const CROWNED := 4
 ## Ground beyond the screen edge that is still recorded.
 const MARGIN := 6.0
+## Standing things copied per tick: the whole screenful at once would be a hitch.
+const COPY_PER_TICK := 60
 
 
 ## One thing that moved, broke or was swallowed lately.
@@ -38,6 +40,10 @@ var _ids := PackedInt64Array()
 var _poses := PackedFloat32Array()
 var _zone := PackedFloat32Array()
 var _tracks := {}   # instance id -> Track
+## The clip being made, and the standing things it still has to copy:
+## instance id -> [thing, transform at that moment].
+var _next := {}
+var _todo := {}
 var _since_frame := 0.0
 var _since_prune := 0.0
 
@@ -57,6 +63,8 @@ func step(delta: float) -> void:
 		_record()
 	if finder.due(time):
 		_capture()
+	elif not _next.is_empty():
+		_copy_standing(COPY_PER_TICK)
 	_since_prune += delta
 	if _since_prune >= 1.0:
 		_since_prune = 0.0
@@ -70,6 +78,7 @@ func on_eaten(e: Edible, h: Hole, gained: int) -> void:
 	if h == game.player:
 		var chunk := e.kind == "debris"
 		finder.add(time, ReplayRules.bite(gained, e.whole_points if chunk else e.points, chunk))
+	_copy_now(e)
 	if _near(e.position):
 		var t := _track(e)
 		if t:
@@ -79,7 +88,10 @@ func on_eaten(e: Edible, h: Hole, gained: int) -> void:
 
 ## `e` falls apart into `pieces` and is about to be freed.
 func on_break(e: Edible, pieces: Array[Edible]) -> void:
-	if game.attract or not _near(e.position):
+	if game.attract:
+		return
+	_copy_now(e)
+	if not _near(e.position):
 		return
 	var t := _track(e)
 	if t:
@@ -102,6 +114,8 @@ func on_hole_eaten(a: Hole, b: Hole, shifted: bool, crowned: bool) -> void:
 func finish() -> void:
 	if finder.pending():
 		_capture()
+	if not _next.is_empty():
+		_copy_standing(_todo.size())
 
 
 func has_clip() -> bool:
@@ -161,33 +175,41 @@ func _record() -> void:
 		_holes[base + i * HOLE_STRIDE + 2] = h.radius
 		_holes[base + i * HOLE_STRIDE + 3] = flags
 	_counts[s] = 0
+	# Only what may move: standing things are in the snapshot of the clip.
 	var reach := _reach()
 	var at := game.player.position
 	for e in game.falling:
-		if is_instance_valid(e) and absf(e.position.x - at.x) <= reach.x and absf(e.position.z - at.z) <= reach.y:
-			_put(s, e)
-	var from := game._cell_of(at - Vector3(reach.x, 0, reach.y))
-	var to := game._cell_of(at + Vector3(reach.x, 0, reach.y))
-	for x in range(from.x, to.x + 1):
-		for z in range(from.y, to.y + 1):
-			for e: Edible in game.grid.get(Vector2i(x, z), Game.NO_EDIBLES):
-				# Standing things are not recorded: the snapshot has them.
-				if (e.moving or not e.freeze) and e.falling_into == null:
-					_put(s, e)
+		_put(s, e, reach, at)
+	for e in game.awake:
+		if is_instance_valid(e) and e.falling_into == null:
+			_put(s, e, reach, at)
+	for e in game.traffic.movers:
+		_put(s, e, reach, at)
+	if game.train:
+		for car in game.train._cars:
+			if is_instance_valid(car) and car.moving:
+				_put(s, car, reach, at)
+	var truck := game.events._truck
+	if is_instance_valid(truck) and truck.moving:
+		_put(s, truck, reach, at)
 
 
-func _put(s: int, e: Edible) -> void:
+## Records the pose of `e` in slot `s` when it is within `reach` of the player.
+func _put(s: int, e: Variant, reach: Vector2, at: Vector3) -> void:
 	var n := _counts[s]
-	if n >= ReplayRules.MAX_ACTORS:
+	if n >= ReplayRules.MAX_ACTORS or not is_instance_valid(e):
 		return
-	var t := _track(e)
+	var thing := e as Edible
+	var p := thing.position
+	if absf(p.x - at.x) > reach.x or absf(p.z - at.z) > reach.y:
+		return
+	var t := _track(thing)
 	if t == null:
 		return
 	t.seen = time
 	var i := s * ReplayRules.MAX_ACTORS + n
-	_ids[i] = e.get_instance_id()
-	var p := e.position
-	var q := e.quaternion
+	_ids[i] = thing.get_instance_id()
+	var q := thing.quaternion
 	var o := i * POSE_STRIDE
 	_poses[o] = p.x
 	_poses[o + 1] = p.y
@@ -196,7 +218,7 @@ func _put(s: int, e: Edible) -> void:
 	_poses[o + 4] = q.y
 	_poses[o + 5] = q.z
 	_poses[o + 6] = q.w
-	_poses[o + 7] = _shrink(e)
+	_poses[o + 7] = 1.0 if thing.falling_into == null else _shrink(thing)
 	_counts[s] = n + 1
 
 
@@ -221,8 +243,8 @@ func _track(e: Edible) -> Track:
 	return t
 
 
-## What `e` looks like: [mesh, transform in the body, override material, shadow]
-## for every mesh of it.
+## What `e` looks like: [mesh, transform in the body, override material, shadow,
+## visibility range] for every mesh of it.
 func look_of(e: Edible) -> Array:
 	var out := []
 	# A ghosted building wears the see-through material: take the one it had.
@@ -245,7 +267,7 @@ static func _collect(n: Node, parent: Transform3D, ghosted: Array, out: Array) -
 		for pair in ghosted:
 			if pair[0] == mi:
 				material = pair[1]
-		out.append([mi.mesh, xf, material, mi.cast_shadow])
+		out.append([mi.mesh, xf, material, mi.cast_shadow, mi.visibility_range_end])
 	for c in n.get_children():
 		_collect(c, xf, ghosted, out)
 
@@ -309,7 +331,7 @@ func _capture() -> void:
 				copy.xf = e.transform
 		tracks[id] = copy
 
-	var standing := []
+	_todo.clear()
 	var screen := game.get_viewport().get_visible_rect().size
 	var reach := ViewRules.ground_reach(24.0 + radius * 5.5, screen.x / maxf(screen.y, 1.0))
 	var from := game._cell_of(Vector3(lo.x - reach.x, 0, lo.y - reach.y))
@@ -317,15 +339,41 @@ func _capture() -> void:
 	for x in range(from.x, to.x + 1):
 		for z in range(from.y, to.y + 1):
 			for e: Edible in game.grid.get(Vector2i(x, z), Game.NO_EDIBLES):
-				if not tracks.has(e.get_instance_id()) and not e.is_queued_for_deletion():
-					standing.append([look_of(e), e.transform, game._footprint(e), e.position.y + e.height * 0.5])
+				var id := e.get_instance_id()
+				if not tracks.has(id) and not e.is_queued_for_deletion():
+					_todo[id] = [e, e.transform]
 
 	var who := []
 	for i in mini(game.holes.size(), Game.MAX_HOLES):
 		var h := game.holes[i]
 		who.append({"name": h.hole_name, "color": h.color, "pattern": h.pattern, "team": h.team})
-	clip = {"times": times, "counts": counts, "zone": zone, "holes": holes, "ids": ids, "poses": poses,
-		"tracks": tracks, "standing": standing, "who": who, "score": finder.best}
+	_next = {"times": times, "counts": counts, "zone": zone, "holes": holes, "ids": ids, "poses": poses,
+		"tracks": tracks, "standing": [], "who": who, "score": finder.best}
+
+
+## Copies up to `limit` of the queued standing things; the new clip replaces
+## the older one once all are in.
+func _copy_standing(limit: int) -> void:
+	for id in _todo.keys().slice(0, limit):
+		var item: Array = _todo[id]
+		if is_instance_valid(item[0]):
+			_add_standing(item[0], item[1])
+		_todo.erase(id)
+	if _todo.is_empty():
+		clip = _next
+		_next = {}
+
+
+## `e` is about to be freed: a queued copy of it cannot wait.
+func _copy_now(e: Edible) -> void:
+	var id := e.get_instance_id()
+	if _todo.has(id):
+		_add_standing(e, _todo[id][1])
+		_todo.erase(id)
+
+
+func _add_standing(e: Edible, xf: Transform3D) -> void:
+	_next.standing.append([look_of(e), xf, game._footprint(e), xf.origin.y + e.height * 0.5])
 
 
 ## Bytes of the fixed ring buffers.

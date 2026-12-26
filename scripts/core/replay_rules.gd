@@ -10,7 +10,7 @@ const TAIL := 1.5
 const RATE := 12.0
 const FRAMES := int(WINDOW * RATE) + 1
 ## Moving things kept per frame; what is falling in comes first.
-const MAX_ACTORS := 64
+const MAX_ACTORS := 128
 ## Things known at once (moving, broken apart or swallowed in the last seconds).
 const MAX_TRACKS := 600
 ## A moment worth less than this is not worth replaying.
