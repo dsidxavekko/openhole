@@ -76,6 +76,18 @@ func flat_mesh(info: Dictionary) -> Mesh:
 	return info["flat"]
 
 
+## flat_mesh() in the look `paint` of PaintJobs, made once per look.
+func painted_mesh(info: Dictionary, paint: int) -> Mesh:
+	if PaintJobs.swaps(info.path, paint).is_empty():
+		return flat_mesh(info)
+	if not info.has("painted"):
+		info["painted"] = {}
+	var made: Dictionary = info["painted"]
+	if not made.has(paint):
+		made[paint] = MeshFlattener.repainted(flat_mesh(info), info.path, paint)
+	return made[paint]
+
+
 func has_kind(kind: String) -> bool:
 	return MODELS.has(kind)
 

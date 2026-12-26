@@ -112,10 +112,10 @@ func build(spec: Dictionary) -> Edible:
 ## Model tint per kind: buildings and houses carry their palette colour in the
 ## spec, vehicles and people get a theme wash, everything else the prop wash.
 ## Color.WHITE means stock materials (no duplication at all).
-func _tint(kind: String, c: Color) -> Color:
+func _tint(kind: String, c: Color, p: Vector3) -> Color:
 	match kind:
 		"building", "skyscraper", "house":
-			return c
+			return ThemePalettes.vary(c, _palette, p) if kind == "building" else c
 		"car", "bus", "truck":
 			return _palette.car_tint
 		"person":
@@ -126,7 +126,7 @@ func _tint(kind: String, c: Color) -> Color:
 
 ## Adds the model under `e`, centred on the body origin. Returns the real size.
 func _add_model(e: Edible, model_kind: String, kind: String, s: Vector3, p: Vector3, c: Color) -> Vector3:
-	var tint := _tint(kind, c)
+	var tint := _tint(kind, c, p)
 	# Buildings: pick by height fit instead of stretching one model to any size.
 	var info := library.pick_fit(model_kind, p, s, tint) if kind == "building" \
 		else library.pick(model_kind, p, tint)
@@ -147,7 +147,8 @@ func _add_model(e: Edible, model_kind: String, kind: String, s: Vector3, p: Vect
 
 	# One mesh centred on the body origin (see MeshFlattener).
 	var holder := MeshInstance3D.new()
-	holder.mesh = library.flat_mesh(info)
+	e.model_paint = PaintJobs.pick(info.path, p)
+	holder.mesh = library.painted_mesh(info, e.model_paint)
 	holder.rotation.y = PI / 2.0 if rot90 else 0.0
 	holder.scale = sc
 	e.add_child(holder)

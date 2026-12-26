@@ -33,7 +33,7 @@ var debris_peak := 0
 var _models := {}       # model path -> Fracture.extract() result
 var _raw := {}          # piece key -> Array of Fracture pieces (filled by workers)
 var _built := {}        # piece key -> Array of {mesh, hull, centre, vol}
-var _queued := {}       # piece key -> [model path, tint]
+var _queued := {}       # piece key -> [model path, tint, paint]
 var _todo: Array[String] = []   # piece keys whose meshes are not built yet, in city order
 var _partial := {}      # piece key -> [raw pieces left, entries built so far]
 var _tasks: Array[int] = []
@@ -77,8 +77,8 @@ func _key(e: Edible) -> String:
 	var variant := absi(int(e.position.x * 7.0) + int(e.position.z * 13.0)) % VARIANTS
 	# The tint is part of the key: the same model in two colours gets its own
 	# chunk meshes, so the debris keeps the colour of the building it came from.
-	return "%s|%d|%d|%s" % [e.model_path, DebrisRules.piece_count(e.kind, e.size), variant,
-		e.model_tint.to_html(false)]
+	return "%s|%d|%d|%s|%d" % [e.model_path, DebrisRules.piece_count(e.kind, e.size), variant,
+		e.model_tint.to_html(false), e.model_paint]
 
 
 func _model(path: String) -> Dictionary:
@@ -97,7 +97,7 @@ func prepare(e: Edible) -> void:
 	e.set_meta("frac_key", key)
 	if _queued.has(key):
 		return
-	_queued[key] = [e.model_path, e.model_tint]
+	_queued[key] = [e.model_path, e.model_tint, e.model_paint]
 	_todo.append(key)
 	var soups: Array = _model(e.model_path).soups
 	var count := DebrisRules.piece_count(e.kind, e.size)
@@ -125,15 +125,15 @@ func _pieces(e: Edible) -> Array:
 	if not _partial.has(key):
 		_partial[key] = [(raw as Array).duplicate(), []]
 	while not _partial[key][0].is_empty():
-		_build_next(key, e.model_path, e.model_tint)
+		_build_next(key, e.model_path, e.model_tint, e.model_paint)
 	return _finish_key(key)
 
 
 ## Builds the mesh of the next chunk of `key`.
-func _build_next(key: String, path: String, tint: Color) -> void:
+func _build_next(key: String, path: String, tint: Color, paint: int) -> void:
 	var pc: Dictionary = _partial[key][0].pop_front()
 	var hull: PackedVector3Array = pc.hull
-	var mesh := _build_mesh(pc, _model(path).mats, tint)
+	var mesh := _build_mesh(pc, _model(path).mats, tint, path, paint)
 	if mesh == null or hull.size() < 4:
 		return
 	var box: AABB = pc.aabb
@@ -174,7 +174,7 @@ func prebuild_step() -> void:
 			_finish_key(key)
 			_todo.pop_front()
 			continue
-		_build_next(key, _queued[key][0], _queued[key][1])
+		_build_next(key, _queued[key][0], _queued[key][1], _queued[key][2])
 		return
 
 
@@ -198,7 +198,7 @@ func chunks_ready(e: Edible) -> bool:
 	return false
 
 
-func _build_mesh(pc: Dictionary, mats: Array, tint: Color) -> ArrayMesh:
+func _build_mesh(pc: Dictionary, mats: Array, tint: Color, path := "", paint := 0) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for i in pc.soups.size():
 		var s: Dictionary = pc.soups[i]
@@ -208,7 +208,7 @@ func _build_mesh(pc: Dictionary, mats: Array, tint: Color) -> ArrayMesh:
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = s.p
 		arr[Mesh.ARRAY_NORMAL] = s.n
-		arr[Mesh.ARRAY_TEX_UV] = s.uv
+		arr[Mesh.ARRAY_TEX_UV] = PaintJobs.repaint(s.uv, path, paint)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _double_sided(mats[i], tint))
 	if not pc.cap.p.is_empty():

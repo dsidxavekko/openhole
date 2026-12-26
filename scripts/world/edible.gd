@@ -28,6 +28,8 @@ var model_path := ""
 var model_basis := Basis.IDENTITY
 var model_center := Vector3.ZERO
 var model_tint := Color.WHITE
+## Which look of PaintJobs the model wears; chunks take it over too.
+var model_paint := 0
 ## Chunks only: points of the whole thing they came from, fraction of the
 ## original city item (`weight`), the other chunks this one holds up, and how
 ## many chunks still hold this one up (`held_by` lists them; either array may

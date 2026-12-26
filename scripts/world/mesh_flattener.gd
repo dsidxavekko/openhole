@@ -20,6 +20,17 @@ static func flatten(root: Node, offset: Vector3) -> Mesh:
 	return out.get_mesh()
 
 
+## The same joined mesh in another look of PaintJobs: only the UVs differ.
+static func repainted(flat: Mesh, path: String, paint: int) -> Mesh:
+	var out := ImporterMesh.new()
+	for i in flat.get_surface_count():
+		var arrays := flat.surface_get_arrays(i)
+		arrays[Mesh.ARRAY_TEX_UV] = PaintJobs.repaint(arrays[Mesh.ARRAY_TEX_UV], path, paint)
+		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flat.surface_get_material(i))
+	out.generate_lods(60.0, 25.0, [])
+	return out.get_mesh()
+
+
 static func _collect(n: Node, xf: Transform3D, tools: Dictionary) -> void:
 	var t := xf
 	if n is Node3D:

@@ -11,6 +11,19 @@ extends RefCounted
 ## City: muted pastels over the neutral commercial colormap.
 const BUILDING_CITY := [Color("d8c3a5"), Color("8e8d8a"), Color("e98074"), Color("a3bcb6"),
 	Color("c9ada7"), Color("f2e9e4"), Color("9a8c98"), Color("b5c99a")]
+## More wall colours per theme (the "more" key). CityGen can only reach the
+## first eight of a list with its fixed draws; vary() adds these by position.
+const MORE_CITY := [Color("7fb3c8"), Color("e8b04a"), Color("c8553d"), Color("6f9f7f"),
+	Color("e6a4b4"), Color("7d86b8"), Color("f4d9a0"), Color("5f8f9a"), Color("b98bc0"), Color("d98c5f")]
+const MORE_MEXICO := [Color("e8748a"), Color("5fb0b0"), Color("f0b840"), Color("c8553d"),
+	Color("7f9fd0"), Color("a8c070"), Color("e89060"), Color("c890c0")]
+const MORE_WINTER := [Color("8fb8c8"), Color("c89a9a"), Color("9a9fc8"), Color("d8c8a8"),
+	Color("8fb0a0"), Color("b8a8c8")]
+const MORE_RAILWAY := [Color("8f4a3a"), Color("d8a050"), Color("6f8a98"), Color("98a070"),
+	Color("b07888"), Color("e8d8b8")]
+const MORE_PORT := [Color("3f7f8f"), Color("d8a040"), Color("8f3f3a"), Color("5a8a68"),
+	Color("b8c8d0"), Color("7a7fa0")]
+
 ## Suburban houses are colourful out of the box: stock white, no tint.
 const HOUSE_STOCK := [Color.WHITE]
 ## Street vehicles: bikes are primitives coloured directly; the drawn colour
@@ -39,6 +52,7 @@ const BUILDING_RAILWAY := [Color("c97b5a"), Color("a8553f"), Color("d9b38c"), Co
 
 const CITY := {
 	"building": BUILDING_CITY,
+	"more": MORE_CITY,
 	"house": HOUSE_STOCK,
 	"car": CAR_CITY,
 	"shirt": SHIRT_CITY,
@@ -55,6 +69,7 @@ const SUBURB := CITY
 const NIGHT := CITY
 const MEXICO := {
 	"building": BUILDING_MEXICO,
+	"more": MORE_MEXICO,
 	"car": CAR_MEXICO,
 	"shirt": SHIRT_CITY,
 	"car_tint": Color(1.0, 0.84, 0.62),
@@ -66,6 +81,7 @@ const MEXICO := {
 }
 const WINTER := {
 	"building": BUILDING_WINTER,
+	"more": MORE_WINTER,
 	"house": HOUSE_STOCK,
 	"car": CAR_WINTER,
 	"shirt": SHIRT_CITY,
@@ -78,6 +94,7 @@ const WINTER := {
 }
 const RAILWAY := {
 	"building": BUILDING_RAILWAY,
+	"more": MORE_RAILWAY,
 	"house": HOUSE_STOCK,
 	"car": CAR_CITY,
 	"shirt": SHIRT_CITY,
@@ -95,6 +112,7 @@ const BUILDING_PORT := [Color("b5533c"), Color("8f9ba6"), Color("5f7f99"), Color
 	Color("a7adb3"), Color("7a4a3a"), Color("6d8a80"), Color("d8d2c4")]
 const PORT := {
 	"building": BUILDING_PORT,
+	"more": MORE_PORT,
 	"house": HOUSE_STOCK,
 	"car": CAR_CITY,
 	"shirt": SHIRT_CITY,
@@ -117,6 +135,16 @@ static func for_theme(theme: int) -> Dictionary:
 		5: return RAILWAY
 		6: return PORT
 		_: return CITY
+
+
+## The wall colour `c` drawn by CityGen, or for about half of the buildings one
+## of the theme's extra colours. Depends on the position only: no rng draws.
+static func vary(c: Color, palette: Dictionary, p: Vector3) -> Color:
+	var more: Array = palette.get("more", [])
+	var h := absi(hash(Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))))
+	if more.is_empty() or h % 100 >= 55:
+		return c
+	return more[(h / 100) % more.size()]
 
 
 ## A double-sided copy of `m` with the palette tint applied; the source is

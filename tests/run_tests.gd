@@ -425,6 +425,9 @@ func _init() -> void:
 	_check(src.albedo_color.is_equal_approx(Color(0.8, 0.8, 0.8)), "chunk source material stays untouched")
 	_check(warm.cull_mode == BaseMaterial3D.CULL_DISABLED and stock != warm, "chunks stay double-sided per tint")
 
+	print("Paint jobs")
+	_test_paint_jobs()
+
 	print("Fracture")
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = Vector3(2, 6, 2)
@@ -1248,3 +1251,35 @@ func _test_flat_models() -> void:
 		_check(mesh.get_aabb().get_center().length() < box.size.length() * 0.2, "%s is centred" % kind)
 		_check(absf(mesh.get_aabb().size.y / box.size.y - 1.0) < 0.15, "%s keeps its height" % kind)
 		_check(lib.flat_mesh(info) == mesh, "%s is joined once" % kind)
+
+
+func _test_paint_jobs() -> void:
+	var sedan := "res://assets/kenney/cars/sedan.glb"
+	_check(PaintJobs.count(sedan) == PaintJobs.PER_CAR and PaintJobs.count("res://assets/kenney/cars/taxi.glb") == 1,
+		"cars come in many colours, taxis stay taxis")
+	var cars := {}
+	for model: String in PaintJobs.CAR_BODY:
+		var own := {}
+		for i in PaintJobs.PER_CAR:
+			own[PaintJobs.swaps("res://assets/kenney/cars/%s.glb" % model, i)[0][1]] = true
+		_check(own.size() == PaintJobs.PER_CAR, "%s: every look is another colour" % model)
+		cars.merge(own)
+	_check(cars.size() == PaintJobs.CAR_COLORS.size(), "together the cars use every colour")
+	var uv := PackedVector2Array([Vector2(6.75, 1.5) / PaintJobs.GRID, Vector2(1.2, 2.5) / PaintJobs.GRID])
+	var target: Vector2i = PaintJobs.swaps(sedan, 1)[0][1]
+	var painted := PaintJobs.repaint(uv, sedan, 1)
+	_check(Vector2i((painted[0] * PaintJobs.GRID).floor()) == target and painted[1] == uv[1], "only the body is repainted")
+	_check(PaintJobs.pick(sedan, Vector3(3, 0, 7)) == PaintJobs.pick(sedan, Vector3(3, 0, 7)), "the colour follows the position")
+	var lib := ModelLibrary.new()
+	for kind in ["car", "house"]:
+		for x in 40:
+			var info := lib.pick(kind, Vector3(x * 3.7, 0, 7))
+			var paint := PaintJobs.pick(info.path, Vector3(x * 3.7, 0, 7))
+			var mesh := lib.painted_mesh(info, paint)
+			if mesh != lib.painted_mesh(info, paint) or mesh.get_surface_count() != lib.flat_mesh(info).get_surface_count() \
+					or mesh.surface_get_material(0) != lib.flat_mesh(info).surface_get_material(0):
+				_check(false, "%s keeps its material and is painted once" % info.path)
+	var walls := {}
+	for x in 200:
+		walls[ThemePalettes.vary(Color.WHITE, ThemePalettes.CITY, Vector3(x * 1.7, 0, 5))] = true
+	_check(walls.size() == ThemePalettes.MORE_CITY.size() + 1, "every extra wall colour gets used")
