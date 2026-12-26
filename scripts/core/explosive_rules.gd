@@ -59,7 +59,10 @@ static func footprint(kind: int, x: float, z: float) -> Rect2:
 
 ## Whether `r` leaves the blocks: off the map or onto a road. Rails replace a
 ## road and the Port's water starts past the last one, so both are covered.
-static func forbidden(r: Rect2, blocks: int) -> bool:
+## `east`: where the streets end (Game.port_edge); the airfield lies beyond it.
+static func forbidden(r: Rect2, blocks: int, east := INF) -> bool:
+	if r.end.x > east:
+		return true
 	var half := CityGen.map_extent(blocks) / 2.0
 	return not (_in_block(r.position.x, r.end.x, half, blocks) and _in_block(r.position.y, r.end.y, half, blocks))
 

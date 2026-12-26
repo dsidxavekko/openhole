@@ -99,7 +99,7 @@ func _place_cluster(rng: RandomNumberGenerator, blocks: int, at: Vector3, spread
 			break
 		var kind: int = ExplosiveRules.Kind.BARREL if rng.randf() < barrel_share else ExplosiveRules.Kind.CYLINDER
 		var p := at + Vector3(rng.randf_range(-spread, spread), 0, rng.randf_range(-spread, spread))
-		if ExplosiveRules.forbidden(ExplosiveRules.footprint(kind, p.x, p.z), blocks):
+		if ExplosiveRules.forbidden(ExplosiveRules.footprint(kind, p.x, p.z), blocks, game.port_edge):
 			continue
 		var e := _meshes.build(_factory, kind, p)
 		if game._overlaps_existing(e):
@@ -145,7 +145,7 @@ func _place_station(rng: RandomNumberGenerator, blocks: int, spots: Array[Vector
 	for i in candidates.size():
 		var at := candidates[(start + i * 37) % candidates.size()]
 		var rect := ExplosiveRules.footprint(ExplosiveRules.Kind.STATION, at.x, at.z)
-		if ExplosiveRules.forbidden(rect, blocks) or _crowded(at, spots):
+		if ExplosiveRules.forbidden(rect, blocks, game.port_edge) or _crowded(at, spots):
 			continue
 		var under: Variant = _things_under(rect)
 		if under == null:

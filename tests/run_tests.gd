@@ -1313,6 +1313,10 @@ func _test_living_skins() -> void:
 
 func _test_explosives() -> void:
 	print("Explosives")
+	var plot := ExplosiveRules.footprint(ExplosiveRules.Kind.BARREL, CityGen.map_extent(6) / 2.0 - CityGen.ROAD - 15.0, 0.0)
+	plot.position.y = -CityGen.map_extent(6) / 2.0 + CityGen.ROAD + 10.0
+	_check(not ExplosiveRules.forbidden(plot, 6) and ExplosiveRules.forbidden(plot, 6, AirportRules.road_edge(6)),
+		"no fuel on the airfield")
 	var half := CityGen.map_extent(4) / 2.0
 	var block := -half + CityGen.ROAD + CityGen.BLOCK / 2.0
 	_check(not ExplosiveRules.forbidden(Rect2(block - 1, block - 1, 2, 2), 4), "a block is free ground")
