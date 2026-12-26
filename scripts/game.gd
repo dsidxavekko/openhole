@@ -135,6 +135,10 @@ func _ready() -> void:
 		var trail := PlayerTrail.new()
 		add_child(trail)
 		trail.setup(GameState.trail, player, camera)
+	if player.pattern == Skins.Pattern.TEETH:
+		var maw := Maw.new()
+		add_child(maw)
+		maw.setup(self, player)
 	if mod == DailyMods.Kind.HEAD_START:
 		player.set_points(HoleRules.points_for_level(DailyMods.start_level(mod)))
 		player.snap_radius()

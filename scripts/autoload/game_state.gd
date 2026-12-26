@@ -132,9 +132,11 @@ func _load_cosmetics() -> void:
 	swallow_fx = clampi(Save.get_setting("swallow_fx", 0), 0, Cosmetics.EFFECTS.size() - 1)
 	if not Cosmetics.is_unlocked(Cosmetics.EFFECTS, swallow_fx):
 		swallow_fx = 0
-	# Dev helpers for screenshots: "-- --trail=N --effect=N", locked or not, not saved.
+	# Dev helpers for screenshots: "-- --skin=N --trail=N --effect=N", locked or not, not saved.
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--trail="):
+		if arg.begins_with("--skin="):
+			skin = clampi(arg.trim_prefix("--skin=").to_int(), 0, Skins.count() - 1)
+		elif arg.begins_with("--trail="):
 			trail = clampi(arg.trim_prefix("--trail=").to_int(), 0, Cosmetics.TRAILS.size() - 1)
 		elif arg.begins_with("--effect="):
 			swallow_fx = clampi(arg.trim_prefix("--effect=").to_int(), 0, Cosmetics.EFFECTS.size() - 1)

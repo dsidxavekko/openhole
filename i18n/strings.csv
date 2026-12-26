@@ -202,6 +202,7 @@ WEEKLY_DONE_COUNT,Weekly challenges done: %d,Виконано викликів �
 NEED_WEEKLY,Weekly challenges: %d,Викликів тижня: %d
 SKIN_COBALT,Cobalt,Кобальт
 SKIN_EMERALD,Emerald,Смарагд
+SKIN_MAW,Maw,Паща
 GHOST_SHOW,Ghost of best run,Примара найкращої гри
 GHOST_LABEL,GHOST,ПРИМАРА
 GHOST_AHEAD,Ahead of ghost: %.1f%%,Випереджаєш примару: %.1f%%

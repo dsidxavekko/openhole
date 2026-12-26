@@ -152,7 +152,7 @@ func _init() -> void:
 	_check(Skins.unlocked_with({"shift_kills": 3}, phase), "three shift kills unlock the skin")
 	var patterns_ok := true
 	for i in Skins.count():
-		if Skins.get_skin(i).pattern < 0 or Skins.get_skin(i).pattern > Skins.Pattern.SHIMMER:
+		if Skins.get_skin(i).pattern < 0 or Skins.get_skin(i).pattern > Skins.Pattern.TEETH:
 			patterns_ok = false
 	_check(patterns_ok, "skin patterns are known to the shader")
 
@@ -839,7 +839,11 @@ func _init() -> void:
 		if n[0] == "weekly_done":
 			weekly_skins += 1
 			_check(Skins.unlocked_with({"weekly_done": n[1]}, i) and not Skins.unlocked_with({}, i), "weekly skin %d unlocks" % i)
-	_check(weekly_skins == 2 and Skins.get_skin(Skins.count() - 1).name == "SKIN_EMERALD", "weekly skins are appended last")
+	_check(weekly_skins == 2 and Skins.get_skin(11).name == "SKIN_COBALT" and Skins.get_skin(12).name == "SKIN_EMERALD", "weekly skins keep their saved index")
+	_check(Skins.get_skin(13).name == "SKIN_MAW" and Skins.unlocked_with({"total_eaten": 2000}, 13)
+		and not Skins.unlocked_with({"total_eaten": 1999}, 13), "the Maw skin unlocks at 2000 things eaten")
+	_check(MawMesh.teeth(14, 1.0, 0.7, 0.0, 1.0).get_faces().size() == 14 * 9, "three faces per tooth")
+	_check(MawMesh.tongues().surface_get_array_len(0) == MawMesh.TONGUES * (MawMesh.SEGMENTS + 1) * MawMesh.SIDES, "every tongue is in the one mesh")
 
 	_test_ghost()
 	_test_flat_models()

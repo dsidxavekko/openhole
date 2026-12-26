@@ -648,6 +648,8 @@ class LogoHole extends Control:
 		draw_circle(c, r + 3.0, rim.lightened(0.15 + 0.1 * sin(_t * 3.0)))
 		draw_circle(c, r - 4.0, Color(0.05, 0.03, 0.1))
 		draw_circle(c + Vector2(0, r * 0.15), r * 0.62, Color(0, 0, 0))
+		if sk.pattern == Skins.Pattern.TEETH:
+			MawIcon.draw(self, c, r - 3.0, _t)
 
 
 ## Mode card icons drawn with primitives.

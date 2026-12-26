@@ -207,6 +207,8 @@ vec3 rim_color(vec3 c, int pattern, highp vec2 q, highp float u, highp float r) 
 	} else if (pattern == 5) { // shimmer: a bright highlight running around
 		float hl = smoothstep(0.8, 1.0, cos(ang - TIME * 2.5));
 		return mix(c, vec3(1.0), hl * 0.85);
+	} else if (pattern == 6) { // teeth: lumpy gums (the teeth are meshes, see Maw)
+		return c * (0.6 + 0.4 * abs(sin(ang * 7.0 + TIME * 0.6))) * mix(0.75, 1.0, u);
 	}
 	return c;
 }

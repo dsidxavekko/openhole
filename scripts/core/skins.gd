@@ -3,7 +3,7 @@ extends RefCounted
 ## Player hole skins: rim colour + rim pattern (drawn by ground.gdshader),
 ## unlocked by records stored in Save.
 
-enum Pattern { SOLID, STRIPES, DOTS, RAINBOW, PULSE, SHIMMER }
+enum Pattern { SOLID, STRIPES, DOTS, RAINBOW, PULSE, SHIMMER, TEETH }
 
 ## need: [record key, value]; an empty key means unlocked from the start.
 const LIST := [
@@ -20,6 +20,7 @@ const LIST := [
 	{"name": "SKIN_RAINBOW", "color": Color("ffffff"), "pattern": Pattern.RAINBOW, "need": ["total_eaten", 5000]},
 	{"name": "SKIN_COBALT", "color": Color("3d5bff"), "pattern": Pattern.DOTS, "need": ["weekly_done", 1]},
 	{"name": "SKIN_EMERALD", "color": Color("00b368"), "pattern": Pattern.SHIMMER, "need": ["weekly_done", 4]},
+	{"name": "SKIN_MAW", "color": Color("d9435f"), "pattern": Pattern.TEETH, "need": ["total_eaten", 2000]},
 ]
 
 ## Text shown under a locked skin, per record key.

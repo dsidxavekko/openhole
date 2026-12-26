@@ -59,7 +59,8 @@ theme was SHIFT.
 - **Perks** before a match, if you want one: a longer Shift, a head start or a stronger magnet.
   They keep separate records.
 - **Goals:** daily missions, a weekly challenge, a crown on the leader with a bounty,
-  15 achievements, and skins, trails and swallow effects to unlock.
+  15 achievements, and skins (one has spinning teeth and grabbing tongues), trails and
+  swallow effects to unlock.
 
 ## Controls
 | | Move | Shift | Pause |
