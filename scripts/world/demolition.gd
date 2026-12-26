@@ -368,33 +368,48 @@ func blast(origin: Vector3, reach: float) -> void:
 	for e in targets:
 		if woken >= HoleRules.BLAST_MAX_WOKEN or not is_instance_valid(e) or e.falling_into != null:
 			continue
-		var dist := Vector2(e.position.x - origin.x, e.position.z - origin.z).length()
-		var power := HoleRules.blast_power(dist - e.extent * 0.4, reach)
-		if power <= 0.0:
-			continue
-		if e.kind != "debris" and e.breakable and e.freeze and not e.moving and chunks_ready(e):
-			var pieces := _spawn(e, true)
-			if pieces.is_empty():
-				continue
-			DebrisRules.link_supports(pieces)
-			_puff(e.position - Vector3(0, e.size.y * 0.5, 0), e.extent * 0.6, 14)
-			for d in pieces:
-				if woken < HoleRules.BLAST_MAX_WOKEN and d.position.y < 4.0 + power * 6.0:
-					_throw(d, origin, power)
-					woken += 1
-		elif e.kind == "debris" or e.extent < 3.0:
-			_throw(e, origin, power)
-			woken += 1
+		woken += blast_one(e, origin, reach, HoleRules.BLAST_MAX_WOKEN - woken)
 	debris_peak = maxi(debris_peak, _live.size())
+	game.explosions.on_blast(origin, reach)
 
 
-func _throw(e: Edible, origin: Vector3, power: float) -> void:
+## One thing caught in a blast: a building breaks, loose things fly. Returns how
+## many bodies were thrown, at most `room`. `force` scales the speed they get.
+func blast_one(e: Edible, origin: Vector3, reach: float, room: int, force := 1.0) -> int:
+	var dist := Vector2(e.position.x - origin.x, e.position.z - origin.z).length()
+	var power := HoleRules.blast_power(dist - e.extent * 0.4, reach)
+	if power <= 0.0:
+		return 0
+	if e.kind != "debris" and e.breakable and e.freeze and not e.moving and chunks_ready(e):
+		var pieces := _spawn(e, true)
+		if pieces.is_empty():
+			return 0
+		DebrisRules.link_supports(pieces)
+		_puff(e.position - Vector3(0, e.size.y * 0.5, 0), e.extent * 0.6, 14)
+		var woken := 0
+		for d in pieces:
+			if woken < room and d.position.y < 4.0 + power * 6.0:
+				_throw(d, origin, power, force)
+				woken += 1
+		debris_peak = maxi(debris_peak, _live.size())
+		return woken
+	if e.kind == "debris" or e.extent < 3.0:
+		_throw(e, origin, power, force)
+		return 1
+	return 0
+
+
+func live_count() -> int:
+	return _live.size()
+
+
+func _throw(e: Edible, origin: Vector3, power: float, force := 1.0) -> void:
 	game._wake(e)
 	e.magnetic = true
 	var out := e.position - origin
 	out.y = 0.0
 	out = out.normalized() if out.length() > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
-	e.linear_velocity = out * (3.0 + power * 9.0) + Vector3.UP * (2.0 + power * 5.0)
+	e.linear_velocity = (out * (3.0 + power * 9.0) + Vector3.UP * (2.0 + power * 5.0)) * force
 	e.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * (1.0 + power * 3.0)
 	if e.kind == "debris":
 		_live[e] = true

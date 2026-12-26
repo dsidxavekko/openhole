@@ -26,6 +26,7 @@ func _ready() -> void:
 	_section(box, "HELP_ZONE_T", "HELP_ZONE")
 	_section(box, "HELP_TEAM_T", "HELP_TEAM")
 	_section(box, "HELP_EVENTS_T", "HELP_EVENTS")
+	_section(box, "HELP_BOOM_T", "HELP_BOOM")
 	_section(box, "HELP_CODE_T", "HELP_CODE")
 
 

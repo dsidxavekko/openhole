@@ -281,3 +281,6 @@ HELP_CODE,"The results screen copies a code. Send it to a friend, and they can p
 SKIN_EYE,Eye,Око
 SKIN_VORTEX,Black hole,Чорна діра
 SKIN_KRAKEN,Octopus,Восьминіг
+BLAST_CHAIN,Chain x%d!,Вибухи x%d!
+HELP_BOOM_T,Explosions,Вибухи
+HELP_BOOM,"Gas cylinders, fuel barrels and petrol stations blow up when you swallow or bump them, wreck what is around and set each other off. A blast slows you for a moment.","Газові балони, бочки з пальним і заправки вибухають, коли ковтаєш або зачіпаєш їх, трощать усе довкола й підпалюють одне одного. Вибух на мить сповільнює тебе."

@@ -92,6 +92,7 @@ var events := MatchEvents.new(self)
 var team := TeamPlay.new(self)
 var goal := ChallengeGoal.new(self)
 var perk := MatchPerk.new(self)
+var explosions := Explosions.new(self)
 
 
 func _ready() -> void:
@@ -114,6 +115,7 @@ func _ready() -> void:
 	demolition.game = self
 	add_child(demolition)
 	_spawn_city(randi() % 1000000 if attract else GameState.resolve_seed(), blocks)
+	explosions.setup(events.seed_value, blocks)
 	_spawn_holes()
 	crown.enabled = not attract and mode != GameState.Mode.SOLO and mode != GameState.Mode.TEAM and not GameState.daily
 	crown.hint = crown.enabled and not Save.get_setting("crown_hint_seen", false)
@@ -449,6 +451,7 @@ func _physics_process(delta: float) -> void:
 	field.step(delta)
 	events.step(delta)
 	_swallow_step()
+	explosions.step(delta)
 	if not attract:
 		_tick_sound()
 	_falling_step()

@@ -858,6 +858,7 @@ func _init() -> void:
 	_test_perks()
 	_test_cosmetics()
 	_test_living_skins()
+	_test_explosives()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -1307,3 +1308,34 @@ func _test_living_skins() -> void:
 	var vortex := SkinMeshes.vortex()
 	_check(vortex.get_surface_count() == 1 and vortex.get_aabb().size.x > 2.4, "the vortex is one mesh, its disc wider than the hole")
 
+
+func _test_explosives() -> void:
+	print("Explosives")
+	var half := CityGen.map_extent(4) / 2.0
+	var block := -half + CityGen.ROAD + CityGen.BLOCK / 2.0
+	_check(not ExplosiveRules.forbidden(Rect2(block - 1, block - 1, 2, 2), 4), "a block is free ground")
+	_check(ExplosiveRules.forbidden(Rect2(-half + 1, block, 2, 2), 4), "roads are forbidden")
+	_check(ExplosiveRules.forbidden(Rect2(block, -half + CityGen.ROAD - 1, 2, 2), 4), "no overhang onto a road")
+	_check(ExplosiveRules.forbidden(Rect2(half + 5, block, 1, 1), 4), "off the map is forbidden")
+	_check(ExplosiveRules.forbidden(Rect2(PortRules.water_x(4) + 2, block, 1, 1), 4), "water is forbidden")
+	_check(ExplosiveRules.chain_delay(10.0) > ExplosiveRules.chain_delay(1.0), "farther charges go off later")
+	_check(ExplosiveRules.chain_delay(0.0) > ExplosiveRules.BLOW_GAP, "a chain is spread over time")
+	_check(HoleRules.fits(HoleRules.fit_size(0.95, 1.25), HoleRules.radius_for_level(1)), "a starting hole swallows a barrel")
+	var factory := EdibleFactory.new()
+	var meshes := ExplosiveMeshes.new()
+	var station := meshes.build(factory, ExplosiveRules.Kind.STATION, Vector3.ZERO)
+	_check(station.has_meta("bonus"), "explosives are outside the city totals")
+	var parts := meshes.parts(factory, station)
+	var sum := 0
+	var overlap := false
+	var boxes: Array[AABB] = []
+	for p in parts:
+		sum += p.points
+		var box := AABB(p.position - p.size / 2.0, p.size)
+		for other in boxes:
+			overlap = overlap or other.intersects(box)
+		boxes.append(box)
+		p.free()
+	_check(absi(sum - station.points) <= parts.size(), "a wrecked station is worth what it was")
+	_check(not overlap, "station parts do not start inside each other")
+	station.free()

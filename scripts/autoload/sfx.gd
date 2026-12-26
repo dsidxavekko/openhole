@@ -62,6 +62,9 @@ func _ready() -> void:
 	_streams["horn"] = _horn([[370.0, 466.0, 0.35], [294.0, 370.0, 0.75]], 0.3)
 	# Match event: two quick alarms, then a high note that rings.
 	_streams["event"] = _notes([880.0, 659.0, 880.0, 659.0, 1319.0], 0.11, 0.45, 0.45)
+	# Explosives: a hissing fuse, then a blast with a crackling tail.
+	_streams["fuse"] = _hiss(0.8, 0.35)
+	_streams["explosion"] = _explosion(1.1, 0.95)
 
 
 func _exit_tree() -> void:
@@ -191,6 +194,45 @@ func _sweep(dur: float, f0: float, f1: float, noise: float, gain: float, vibrato
 			s = lerpf(s, lp * 3.0, noise)
 		var env := minf(1.0, t * dur / 0.006) * pow(1.0 - t, 1.6)
 		out[i] = s * env * gain
+	return _to_wav(out)
+
+
+## Fuse: thin crackling noise that swells.
+func _hiss(dur: float, gain: float) -> AudioStreamWAV:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var last := 0.0
+	for i in n:
+		var t := float(i) / n
+		var white := randf_range(-1.0, 1.0)
+		var s := (white - last) * 0.5
+		last = white
+		if randf() < 0.004:
+			s += randf_range(-1.0, 1.0)
+		var env := minf(1.0, t * 20.0) * (0.45 + 0.55 * t) * minf(1.0, (1.0 - t) * 12.0)
+		out[i] = clampf(s, -1.0, 1.0) * env * gain
+	return _to_wav(out)
+
+
+## Explosion: a sharp crack, a falling thump and rumbling noise.
+func _explosion(dur: float, gain: float) -> AudioStreamWAV:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	var lp := 0.0
+	var low := 0.0
+	for i in n:
+		var t := float(i) / n
+		var white := randf_range(-1.0, 1.0)
+		lp = lerpf(lp, white, 0.25 - 0.2 * t)
+		low = lerpf(low, white, 0.03)
+		phase += TAU * 110.0 * pow(0.28, t) / RATE
+		var crack := white * maxf(0.0, 1.0 - t * dur / 0.05)
+		var s := crack * 0.7 + lp * 1.3 + low * 2.0 + sin(phase) * 0.8
+		var env := minf(1.0, t * dur / 0.003) * pow(1.0 - t, 2.2)
+		out[i] = clampf(s * env, -1.0, 1.0) * gain
 	return _to_wav(out)
 
 

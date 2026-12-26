@@ -41,6 +41,7 @@ func _fill() -> void:
 	var ring := game.player._ring
 	_add(ring.mesh, ring.material_override)
 	game.fx.ring(position, 0.01, 0.02, Color.WHITE)
+	game.explosions.warm_up(self)
 	for body: Edible in game.events.samples():
 		var look := body.get_child(body.get_child_count() - 1) as Node3D
 		body.remove_child(look)
@@ -79,6 +80,7 @@ func _process(_delta: float) -> void:
 		return
 	for p: CPUParticles3D in [game.demolition._dust[0], game.fx._bursts[0]]:
 		p.emitting = false
+	game.explosions.stop_warm_up()
 	if game.fx._popups[0].text == "+0123456789":
 		game.fx._popups[0].visible = false
 	queue_free()
