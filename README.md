@@ -51,6 +51,8 @@ theme was SHIFT.
 ## What else is in the city
 - **Everything falls apart.** Buildings, buses, rocks and trees break into chunks. A hole too
   small for a skyscraper can still bite pieces off it.
+- **Chain explosions:** gas cylinders, fuel barrels and petrol stations blow up, wreck the block
+  and set each other off.
 - **Seven maps:** day city, suburb, night, Mexico City, winter, a railway with an edible train,
   and a port with container stacks and ships.
 - **Surprises:** a golden truck, a meteor or a giant robot in every match with rivals.
