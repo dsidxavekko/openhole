@@ -19,7 +19,9 @@ static func draw(on: CanvasItem, c: Vector2, r: float, t: float) -> void:
 
 static func _row(on: CanvasItem, c: Vector2, root: float, point: float, count: int, turn: float, color: Color) -> void:
 	var half := TAU / count * 0.45
+	var points := PackedVector2Array()
 	for i in count:
 		var a := TAU * i / count + turn
-		on.draw_colored_polygon(PackedVector2Array([c + Vector2.from_angle(a - half) * root,
-			c + Vector2.from_angle(a + half) * root, c + Vector2.from_angle(a) * point]), color)
+		points.append_array([c + Vector2.from_angle(a - half) * root,
+			c + Vector2.from_angle(a + half) * root, c + Vector2.from_angle(a) * point])
+	SkinIcons.triangles(on, points, color)

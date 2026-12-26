@@ -17,6 +17,12 @@ static func draw(on: CanvasItem, pattern: int, c: Vector2, r: float, t: float) -
 			_kraken(on, c, r, t)
 
 
+## Every three points a triangle, all of them in one draw call.
+static func triangles(on: CanvasItem, points: PackedVector2Array, color: Color) -> void:
+	var index := PackedInt32Array(range(points.size()))
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), index, points, PackedColorArray([color]))
+
+
 static func _eye(on: CanvasItem, c: Vector2, r: float, t: float) -> void:
 	# A quick blink every few seconds.
 	var shut := clampf(1.0 - absf(fmod(t, 3.2) - 0.15) / 0.15, 0.0, 1.0)
@@ -69,10 +75,20 @@ static func _kraken(on: CanvasItem, c: Vector2, r: float, t: float) -> void:
 			heading += turn * (0.04 + 0.04 * i) * (1.0 + 0.15 * sin(t * 2.3 + arm))
 			p += Vector2.from_angle(heading) * r * 0.13 * (1.0 - i / 20.0)
 			points.append(p)
+		# One tapering strip with a smooth outline.
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		for i in points.size():
+			var along := points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]
+			var side := along.normalized().orthogonal() * r * lerpf(0.17, 0.04, i / 12.0)
+			left.append(points[i] + side)
+			right.append(points[i] - side)
+		var strip := PackedVector2Array()
 		for i in points.size() - 1:
-			var w := r * lerpf(0.34, 0.08, i / 11.0)
-			on.draw_line(points[i], points[i + 1], flesh, w, true)
-			on.draw_circle(points[i + 1], w * 0.5, flesh)
+			strip.append_array([left[i], right[i], left[i + 1], right[i], right[i + 1], left[i + 1]])
+		triangles(on, strip, flesh)
+		right.reverse()
+		on.draw_polyline(left + right, flesh, 2.0, true)
 		for i in [2, 4, 6, 8]:
 			on.draw_circle(points[i], r * 0.065, Color(1.0, 0.75, 0.88))
 	for side: float in [-1.0, 1.0]:
