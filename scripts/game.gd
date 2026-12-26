@@ -61,8 +61,11 @@ var _best_item := 0
 var demolition: Demolition
 ## Only on the Railway theme.
 var train: Train = null
-## Quay wall of the Port theme: water lies beyond it.
+## Where the streets end to the east: the quay wall of the Port theme (water
+## lies beyond it) or the perimeter road of the Airport.
 var port_edge := INF
+## Only on the Airport theme.
+var runway: RunwayPlane = null
 var _last_tick_us := 0
 ## Breakables that reached a hole this tick: [edible, hole, whole_fits].
 var _breaking: Array = []
@@ -259,6 +262,8 @@ func _spawn_city(seed_value: int, blocks: int) -> void:
 	var layout_theme := 0 if _theme() in [GameState.MapTheme.NIGHT, GameState.MapTheme.WINTER] else _theme()
 	if _theme() == GameState.MapTheme.PORT:
 		port_edge = PortRules.water_x(blocks)
+	elif _theme() == GameState.MapTheme.AIRPORT:
+		port_edge = AirportRules.road_edge(blocks)
 	var holders := {}   # ground position of a spec -> what others are stacked on
 	for spec in CityGen.generate(seed_value, blocks, layout_theme):
 		var e := factory.build(spec)
@@ -278,6 +283,9 @@ func _spawn_city(seed_value: int, blocks: int) -> void:
 	if _theme() == GameState.MapTheme.RAILWAY:
 		train = Train.new()
 		train.setup(self, factory, blocks)
+	elif _theme() == GameState.MapTheme.AIRPORT and not attract:
+		runway = RunwayPlane.new()
+		runway.setup(self, factory, blocks)
 
 
 func _spawn_holes() -> void:
@@ -332,6 +340,9 @@ func _spawn_point(i: int, count: int) -> Vector3:
 	var r := bound * 0.6
 	var p := Vector3(cos(a) * r, 0, sin(a) * r)
 	p.z = _road_line(p.z)
+	# Nobody starts on the airfield: its perimeter road is as far east as it gets.
+	if _theme() == GameState.MapTheme.AIRPORT:
+		p.x = minf(p.x, AirportRules.field_x(_blocks()) - CityGen.ROAD / 2.0)
 	return p
 
 
@@ -639,7 +650,7 @@ func _swallow_step() -> void:
 				var pulled := e.magnetic and d < mr
 				# A moving wagon only leaves the rails when the hole gets under it,
 				# or with the Magnet bonus (every hole has a weak pull of its own).
-				if e.moving and Train.is_car(e) and not TrainRules.under_car(dx, dz, r, e.extent) \
+				if e.moving and (Train.is_car(e) or RunwayPlane.is_plane(e)) and not TrainRules.under_car(dx, dz, r, e.extent) \
 						and not (pulled and h.has_effect(Powerup.Kind.MAGNET)):
 					continue
 				if not (touching or pulled):

@@ -85,6 +85,8 @@ func step(delta: float) -> void:
 	var east := minf(game.half_extent - 2.0, game.port_edge - PortRules.TURN_MARGIN)
 	if game.train != null:
 		game.train.step(delta)
+	if game.runway != null:
+		game.runway.step(delta)
 	# A car that wrapped around is now the last one in its lane: re-sort right away,
 	# otherwise it keeps the leader slot and drives through the car in front of it.
 	var wrapped_lanes: Array[String] = []

@@ -21,6 +21,7 @@ var _box := BoxMesh.new()
 var _cyl := CylinderMesh.new()
 var _sphere := SphereMesh.new()
 var _port := PortMeshes.new()
+var _airport := AirportMeshes.new()
 
 
 func _init() -> void:
@@ -72,6 +73,8 @@ func build(spec: Dictionary) -> Edible:
 	var kind: String = spec.k
 	if PortMeshes.KINDS.has(kind):
 		return _port.build(self, spec)
+	if AirportMeshes.KINDS.has(kind):
+		return _airport.build(self, spec)
 	var s: Vector3 = spec.s
 	var e := Edible.new()
 	e.kind = kind

@@ -61,9 +61,9 @@ static func push_distance(dist: float, reach := METEOR_REACH) -> float:
 
 ## North-south roads an event may use, out of `lines`: never the railway
 ## (`closed_x`), and in the port not the last one, which is water.
-static func road_columns(lines: int, closed_x: int, has_water: bool) -> Array[int]:
+static func road_columns(lines: int, closed_x: int, has_water: bool, closed_east := 0) -> Array[int]:
 	var out: Array[int] = []
-	for x in (lines - 1 if has_water else lines):
+	for x in lines - maxi(int(has_water), closed_east):
 		if x != closed_x:
 			out.append(x)
 	return out
@@ -72,11 +72,12 @@ static func road_columns(lines: int, closed_x: int, has_water: bool) -> Array[in
 ## Ways out of crossing `node` for a truck that arrived heading `heading`, on a
 ## grid of `lines` x `lines` roads. No U-turn unless there is nothing else;
 ## `closed_x` is a north-south road it never drives along (the railway), and
-## `has_water` takes away the last one (the port).
+## `has_water` takes away the last one (the port), `closed_east` as many as the
+## airfield covers.
 static func truck_turns(node: Vector2i, heading: Vector2i, lines: int, closed_x := -1,
-		has_water := false) -> Array[Vector2i]:
+		has_water := false, closed_east := 0) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var columns := lines - 1 if has_water else lines
+	var columns := lines - maxi(int(has_water), closed_east)
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var n := node + d
 		if d == -heading or n.x < 0 or n.y < 0 or n.x >= columns or n.y >= lines:

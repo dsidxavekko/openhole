@@ -139,6 +139,11 @@ func _has_water() -> bool:
 	return game.port_edge < INF
 
 
+## North-south roads at the east end that are not streets (the Airport).
+func _closed_east() -> int:
+	return AirportRules.columns(game._blocks()) if game._theme() == GameState.MapTheme.AIRPORT else 0
+
+
 ## In Battle only places inside the zone, with room to spare.
 func _in_play(p: Vector3, margin: float) -> bool:
 	if game.mode != GameState.Mode.BATTLE:
@@ -149,7 +154,7 @@ func _in_play(p: Vector3, margin: float) -> bool:
 ## A random point in the middle of a road segment, `near`..`far` from the player.
 ## In Battle, or when nothing fits, the closest candidate inside the zone wins.
 func _road_spot(near: float, far: float, margin: float) -> Vector3:
-	var columns := EventRules.road_columns(_lines(), _rail_line(), _has_water())
+	var columns := EventRules.road_columns(_lines(), _rail_line(), _has_water(), _closed_east())
 	var best := Vector3(_line(columns[columns.size() / 2]), 0, _line(_lines() / 2) - CityGen.PITCH / 2.0)
 	var best_off := INF
 	for i in 40:
@@ -230,7 +235,8 @@ func _drive(delta: float) -> void:
 
 ## A random turn, preferring those that keep it inside the Battle zone.
 func _next_turn() -> Vector2i:
-	var turns := EventRules.truck_turns(_truck_node, _truck_dir, _lines(), _rail_line(), _has_water())
+	var turns := EventRules.truck_turns(_truck_node, _truck_dir, _lines(), _rail_line(), _has_water(),
+		_closed_east())
 	var inside := turns.filter(func(d: Vector2i) -> bool:
 		var n := _truck_node + d
 		return _in_play(Vector3(_line(n.x), 0, _line(n.y)), 4.0))

@@ -31,6 +31,14 @@ uniform highp vec4 platform = vec4(0.0);  // x0, z0, x1, z1
 uniform bool has_water = false;
 uniform highp float water_x = 0.0;
 
+// Airport theme: everything east of field_x is the airfield.
+uniform bool has_field = false;
+uniform highp float field_x = 0.0;
+// Runway centre x, taxiway centre x, apron width, runway half width.
+uniform highp vec4 field_marks = vec4(0.0);
+// First stand z, spacing, count, stand x from field_x.
+uniform highp vec4 gates = vec4(0.0);
+
 // Battle zone: x, z, radius; radius <= 0 disables it.
 uniform vec3 zone = vec3(0.0, 0.0, 0.0);
 
@@ -81,6 +89,93 @@ vec3 water_color(highp vec2 p, highp vec2 w, vec3 col) {
 	sea *= 0.55 + 0.45 * smoothstep(0.0, 1.8, d);
 	sea = mix(sea, vec3(0.5, 0.65, 0.7), band(d, 0.0, 0.18, w.x) * 0.6);
 	return mix(col, sea, smoothstep(-w.x, w.x, d));
+}
+
+// Apron, taxiway and runway. The runway carries on past both ends of the map,
+// where the planes come from.
+vec3 field_color(highp vec2 p, highp vec2 w, vec3 col) {
+	highp float fx = p.x - field_x;
+	float in_field = smoothstep(-w.x, w.x, fx);
+	float z_in = 1.0 - smoothstep(half_extent - w.y, half_extent + w.y, abs(p.y));
+	float x_in = 1.0 - smoothstep(half_extent - w.x, half_extent + w.x, p.x);
+	float inside = in_field * z_in * x_in;
+	vec3 grass = vec3(0.16, 0.29, 0.08);
+	if (!simple_ground) {
+		// Mowing stripes and patches.
+		grass *= 0.88 + 0.24 * vnoise(p * 0.35);
+		grass *= mix(1.0, 1.1, step(fract(p.x * 0.125), 0.5));
+	}
+	col = mix(col, grass, inside);
+
+	// Concrete apron, up to a little short of the taxiway.
+	highp float apron_w = field_marks.z;
+	float apron = band(fx, 0.6, apron_w, w.x) * z_in;
+	if (apron > 0.0) {
+		vec3 concrete = vec3(0.29, 0.3, 0.31);
+		if (!simple_ground) {
+			concrete *= 0.93 + 0.14 * vnoise(p * 0.18);
+			float joint = max(step(0.975, fract(p.x / 6.0)), step(0.975, fract(p.y / 6.0)));
+			concrete *= 1.0 - 0.22 * joint * (1.0 - smoothstep(0.1, 0.3, max(w.x, w.y)));
+		}
+		// Yellow lead-in line of each stand with its stop bar.
+		if (gates.z > 0.5) {
+			highp float i = clamp(floor((p.y - gates.x) / gates.y + 0.5), 0.0, gates.z - 1.0);
+			highp float gz = p.y - (gates.x + i * gates.y);
+			float lead = band(gz, -0.16, 0.16, w.y) * band(fx, gates.w - 8.0, apron_w, w.x);
+			float stop = band(fx, gates.w - 8.3, gates.w - 7.9, w.x) * band(gz, -1.4, 1.4, w.y);
+			concrete = mix(concrete, vec3(0.8, 0.55, 0.03), max(lead, stop));
+			// Red safety lines between neighbouring stands.
+			float edge = band(abs(gz), gates.y * 0.5 - 0.12, gates.y * 0.5 + 0.12, w.y)
+				* band(fx, 18.0, apron_w - 3.0, w.x);
+			concrete = mix(concrete, vec3(0.55, 0.07, 0.05), edge);
+		}
+		col = mix(col, concrete, apron);
+	}
+
+	// Taxiway with links to the runway.
+	highp float rx = p.x - field_marks.x;
+	highp float tx = p.x - field_marks.y;
+	highp float rhalf = field_marks.w;
+	highp float link_z = abs(mod(p.y + 36.0, 72.0) - 36.0);
+	float has_taxi = step(1.0, apron_w);
+	float taxi = band(tx, -4.0, 4.0, w.x) * z_in * has_taxi;
+	float link = band(link_z, -4.0, 4.0, w.y) * band(p.x, field_x + apron_w - 0.5, field_marks.x, w.x)
+		* z_in * has_taxi;
+	float paved = max(taxi, link);
+	vec3 asphalt = vec3(0.13, 0.135, 0.15);
+	col = mix(col, asphalt, paved);
+	float taxi_line = max(band(tx, -0.14, 0.14, w.x) * taxi,
+		band(link_z, -0.14, 0.14, w.y) * link * step(field_marks.y, p.x));
+	float taxi_edge = band(abs(tx), 3.4, 3.65, w.x) * taxi * (1.0 - band(link_z, -4.0, 4.0, w.y));
+	col = mix(col, vec3(0.8, 0.55, 0.03), max(taxi_line, taxi_edge));
+
+	// Runway.
+	float run = band(rx, -rhalf, rhalf, w.x);
+	if (run > 0.0) {
+		vec3 tar = vec3(0.07, 0.074, 0.085);
+		if (!simple_ground) {
+			tar *= 0.92 + 0.16 * vnoise(p * vec2(0.6, 0.12));
+			// Rubber left in the touchdown zones.
+			float rubber = band(abs(p.y), half_extent * 0.3, half_extent * 0.75, 8.0)
+				* band(abs(rx), 0.8, 4.0, 1.2);
+			tar *= 1.0 - 0.45 * rubber * vnoise(p * vec2(2.5, 0.25));
+		}
+		float fade = 1.0 - smoothstep(0.2, 0.6, max(w.x, w.y));
+		float white = band(abs(rx), rhalf - 0.75, rhalf - 0.35, w.x);
+		// Centre dashes, threshold bars at both ends and the aiming blocks.
+		white = max(white, band(rx, -0.25, 0.25, w.x) * band(mod(p.y, 9.0), 0.0, 5.0, w.y)
+			* step(abs(p.y), half_extent - 16.0));
+		float bars = band(mod(abs(rx) - 0.9, 1.5), 0.0, 0.8, w.x) * band(abs(rx), 0.9, rhalf - 1.4, w.x);
+		white = max(white, mix(0.45, bars, fade) * band(abs(p.y), half_extent - 12.0, half_extent - 4.0, w.y));
+		white = max(white, band(abs(rx), 2.2, 4.0, w.x)
+			* band(abs(p.y), half_extent * 0.52, half_extent * 0.52 + 9.0, w.y));
+		col = mix(col, mix(tar, vec3(0.75, 0.76, 0.76), white), run);
+	}
+
+	// Perimeter fence along the road.
+	float fence = band(fx, 0.15, 0.55, w.x) * z_in;
+	float post = band(mod(p.y, 2.5), 0.0, 0.35, w.y);
+	return mix(col, mix(vec3(0.16, 0.18, 0.2), vec3(0.6, 0.63, 0.66), post), fence);
 }
 
 // Ballast, sleepers, rails and the platform. Where a cross street passes
@@ -180,6 +275,9 @@ vec3 city_color(highp vec2 p) {
 	col = mix(col, outside_color, outside);
 	if (has_water) {
 		col = water_color(p, w, col);
+	}
+	if (has_field && p.x > field_x - w.x) {
+		col = field_color(p, w, col);
 	}
 	return col;
 }

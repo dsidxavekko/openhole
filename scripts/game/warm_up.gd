@@ -38,6 +38,11 @@ func _fill() -> void:
 	for mesh: Mesh in [car, building, chunk]:
 		_add(mesh, see_through)
 	_add(Hole._shared_crown_mesh())
+	if game.runway != null:
+		# The airfield may come into view only later.
+		var plane := game.runway._planes[0].get_child(1) as MeshInstance3D
+		_add(plane.mesh, null, true)
+		_add(plane.mesh, see_through)
 	var ring := game.player._ring
 	_add(ring.mesh, ring.material_override)
 	game.fx.ring(position, 0.01, 0.02, Color.WHITE)

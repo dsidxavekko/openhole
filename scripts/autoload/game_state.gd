@@ -4,11 +4,11 @@ extends Node
 signal graphics_changed
 
 enum Mode { CLASSIC, SOLO, BATTLE, TEAM }
-enum MapTheme { CITY, SUBURB, NIGHT, MEXICO, WINTER, RAILWAY, PORT }
+enum MapTheme { CITY, SUBURB, NIGHT, MEXICO, WINTER, RAILWAY, PORT, AIRPORT }
 enum Difficulty { EASY, NORMAL, HARD }
 
 ## tr() keys per MapTheme value, in order.
-const THEME_KEYS := ["THEME_CITY", "THEME_SUBURB", "THEME_NIGHT", "THEME_MEXICO", "THEME_WINTER", "THEME_RAILWAY", "THEME_PORT"]
+const THEME_KEYS := ["THEME_CITY", "THEME_SUBURB", "THEME_NIGHT", "THEME_MEXICO", "THEME_WINTER", "THEME_RAILWAY", "THEME_PORT", "THEME_AIRPORT"]
 
 const MODE_KEYS := ["classic", "solo", "battle", "team"]
 const DIFFICULTY_KEYS := ["DIFF_EASY", "DIFF_NORMAL", "DIFF_HARD"]
@@ -81,10 +81,10 @@ func _ready() -> void:
 			lang = arg.trim_prefix("--lang=")
 	TranslationServer.set_locale(lang)
 	map_theme = clampi(Save.get_setting("theme", MapTheme.CITY), 0, THEME_KEYS.size() - 1)
-	# Dev helper for screenshots: "-- --theme=city|suburb|night|mexico|winter|railway|port" overrides the theme without saving.
+	# Dev helper for screenshots: "-- --theme=city|suburb|night|mexico|winter|railway|port|airport" overrides the theme without saving.
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--theme="):
-			map_theme = clampi(["city", "suburb", "night", "mexico", "winter", "railway", "port"].find(arg.trim_prefix("--theme=").to_lower()), 0, THEME_KEYS.size() - 1)
+			map_theme = clampi(["city", "suburb", "night", "mexico", "winter", "railway", "port", "airport"].find(arg.trim_prefix("--theme=").to_lower()), 0, THEME_KEYS.size() - 1)
 	bot_count = clampi(Save.get_setting("bots", 7), MIN_BOTS, MAX_BOTS)
 	team_size = TeamRules.clamp_size(Save.get_setting("team_size", 2))
 	# Dev helper: "-- --team-size=2|3" without saving.

@@ -125,6 +125,23 @@ const PORT := {
 }
 
 
+## Airport: the pale whites and blues of hotels and offices by the runway.
+const BUILDING_AIRPORT := [Color("d9dee5"), Color("9fb4c9"), Color("c2c9d1"), Color("7f9bb8"),
+	Color("e8e2d4"), Color("aebbc4"), Color("8da8b5"), Color("cfc3ae")]
+const AIRPORT := {
+	"building": BUILDING_AIRPORT,
+	"house": HOUSE_STOCK,
+	"car": CAR_CITY,
+	"shirt": SHIRT_CITY,
+	"car_tint": Color.WHITE,
+	"person_tint": Color.WHITE,
+	"prop_tint": Color.WHITE,
+	"hydrant": Color("d62828"),
+	"trash": Color("3a5a40"),
+	"mailbox": Color("1d4ed8"),
+}
+
+
 ## `theme` is a GameState.MapTheme value (kept as int so core stays autoload-free).
 static func for_theme(theme: int) -> Dictionary:
 	match theme:
@@ -134,6 +151,7 @@ static func for_theme(theme: int) -> Dictionary:
 		4: return WINTER
 		5: return RAILWAY
 		6: return PORT
+		7: return AIRPORT
 		_: return CITY
 
 

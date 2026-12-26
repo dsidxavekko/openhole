@@ -81,6 +81,14 @@ func build_environment() -> void:
 		game.sun.light_color = Color(1.0, 0.96, 0.9)
 		game.sun.light_energy = 1.05
 		game.sun.rotation_degrees = Vector3(-52, -55, 0)
+	elif game._theme() == GameState.MapTheme.AIRPORT:
+		# A clear flying day: high blue sky, crisp white sun.
+		env.background_color = Color("b4d3ee")
+		env.ambient_light_color = Color(0.83, 0.87, 0.94)
+		env.ambient_light_energy = 0.52
+		game.sun.light_color = Color(1.0, 0.97, 0.92)
+		game.sun.light_energy = 1.05
+		game.sun.rotation_degrees = Vector3(-55, -35, 0)
 
 	game.camera = Camera3D.new()
 	game.camera.fov = 50.0
@@ -157,6 +165,20 @@ func build_ground(half: float) -> void:
 		game.ground_mat.set_shader_parameter("outside_color", Color("565a60"))
 		game.ground_mat.set_shader_parameter("has_water", true)
 		game.ground_mat.set_shader_parameter("water_x", PortRules.water_x(game._blocks()))
+	elif game._theme() == GameState.MapTheme.AIRPORT:
+		# Tidy lawns, pale paving and fresh asphalt; the airfield beside them.
+		var blocks := game._blocks()
+		game.ground_mat.set_shader_parameter("grass_color", Color("7c9e5a"))
+		game.ground_mat.set_shader_parameter("walk_color", Color("b9bcc0"))
+		game.ground_mat.set_shader_parameter("road_color", Color("474a52"))
+		game.ground_mat.set_shader_parameter("outside_color", Color("6c8d52"))
+		game.ground_mat.set_shader_parameter("has_field", true)
+		game.ground_mat.set_shader_parameter("field_x", AirportRules.field_x(blocks))
+		game.ground_mat.set_shader_parameter("field_marks", Vector4(AirportRules.runway_x(blocks),
+			AirportRules.taxi_x(blocks), AirportRules.APRON_END if blocks > 2 else 0.0,
+			AirportRules.RUNWAY_HALF if blocks > 2 else 7.0))
+		game.ground_mat.set_shader_parameter("gates", Vector4(AirportRules.gate_z(0),
+			AirportRules.GATE_STEP, AirportRules.GATES if blocks > 2 else 0, AirportRules.GATE_X))
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = game.ground_mat

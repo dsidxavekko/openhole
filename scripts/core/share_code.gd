@@ -12,7 +12,7 @@ const MODES := ["C", "S", "B", "D", "T"]
 ## have yet is refused when the challenge starts.
 const MODE_KEY_OF := {"C": "classic", "S": "solo", "B": "battle", "D": "solo", "T": "team"}
 ## Highest theme index a code may carry (Port); anything higher comes from a newer game.
-const MAX_THEME := 6
+const MAX_THEME := 7
 ## Themes that existed while OH1 codes were written: it fixes their Daily theme.
 const OH1_THEMES := 6
 const MAX_DIFFICULTY := 2

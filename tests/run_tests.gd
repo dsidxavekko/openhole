@@ -860,6 +860,7 @@ func _init() -> void:
 	_test_living_skins()
 	_test_explosives()
 	_test_replay()
+	_test_airport()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -1127,7 +1128,7 @@ func _test_challenge() -> void:
 			print("  accepted or misreported: ", text.left(60))
 	_check(rejected, "malformed codes are invalid")
 	_check(ShareCode.parse("OH3-C-1-1").get("error") == ShareCode.ERR_NEWER, "a later version asks for an update")
-	_check(ShareCode.parse("OH2-C-1-1-7-1-7").get("error") == ShareCode.ERR_NEWER, "an unknown theme asks for an update")
+	_check(ShareCode.parse("OH2-C-1-1-%d-1-7" % (ShareCode.MAX_THEME + 1)).get("error") == ShareCode.ERR_NEWER, "an unknown theme asks for an update")
 
 	_check(ShareCode.letter_for("classic", true) == "D", "a Daily run is always mode D")
 	_check(ShareCode.letter_for("battle", false) == "B" and ShareCode.letter_for("team", false) == "T", "Battle is B, Team is T")
@@ -1373,3 +1374,83 @@ func _test_replay() -> void:
 	for i in 40:
 		finder.add(60.0 + i * 0.5, ReplayRules.MIN_SCORE)
 	_check(finder.recent(79.5) <= ReplayRules.MIN_SCORE * MomentFinder.SPAN, "a moment spans only part of a clip")
+
+
+func _test_airport() -> void:
+	print("Airport")
+	var theme := AirportRules.THEME
+	var a := CityGen.generate(42, 6, theme)
+	_check(_hash(a) == _hash(CityGen.generate(42, 6, theme))
+		and _hash(a) != _hash(CityGen.generate(43, 6, theme)), "airport is deterministic per seed")
+	_check(_hash(CityGen.generate(42, 5, 0)) == 3394065743, "building the airport leaves the city alone")
+	for blocks in [2, 5, 6]:
+		var specs := CityGen.generate(42, blocks, theme)
+		var x0 := AirportRules.field_x(blocks)
+		var half := CityGen.map_extent(blocks) / 2.0
+		var runway := AirportRules.runway_x(blocks)
+		var outside := 0
+		var cars := 0
+		var too_big := 0
+		var loose := 0
+		var on_runway := 0
+		var overlaps := 0
+		var at := {}
+		var placed: Array = []
+		var count := {}
+		for sp in specs:
+			var rect := _footprint_of(sp)
+			count[sp.k] = count.get(sp.k, 0) + 1
+			if AirportMeshes.KINDS.has(sp.k):
+				if rect.position.x < x0 or rect.end.x > half or absf(sp.p.z) > half:
+					outside += 1
+				if rect.end.x > runway - 8.0 and rect.position.x < runway + 8.0 and sp.k != "runway_light":
+					on_runway += 1
+				if not sp.has("on"):
+					for other: Rect2 in placed:
+						if other.intersects(rect.grow(-0.05)):
+							overlaps += 1
+							break
+					placed.append(rect)
+			elif (sp.k in ["car", "bus", "building", "house", "tree", "lamp"] and rect.end.x > x0) \
+					or (sp.get("m", false) and absf(sin(sp.r)) > 0.5 and sp.p.x > x0 - CityGen.ROAD):
+				cars += 1
+			if not HoleRules.fits(HoleRules.fit_size(maxf(sp.s.x, sp.s.z), sp.s.y), HoleRules.radius_for_level(11)) \
+					and sp.k != "building":
+				too_big += 1
+			for base: Vector3 in sp.get("on", []):
+				if not at.has(base) or absf(base.y + at[base].s.y - sp.p.y) > 0.001:
+					loose += 1
+			if sp.has("base"):
+				at[sp.p] = sp
+		var city := CityGen.generate(42, blocks, 0)
+		_check(outside == 0, "airfield things stay on the airfield with %d blocks (%d)" % [blocks, outside])
+		_check(cars == 0, "the city and its traffic stay off the airfield with %d blocks (%d)" % [blocks, cars])
+		_check(on_runway == 0, "the runway is clear with %d blocks (%d)" % [blocks, on_runway])
+		_check(overlaps == 0, "airfield things do not overlap with %d blocks (%d)" % [blocks, overlaps])
+		_check(too_big == 0, "every airport object fits a level 11 hole with %d blocks" % blocks)
+		_check(loose == 0, "stacked things rest exactly on their holders with %d blocks (%d)" % [blocks, loose])
+		_check(count.get("prop", 0) > 0, "there are light aircraft with %d blocks" % blocks)
+		if blocks > 2:
+			_check(count.get("jet", 0) >= 3 and count.get("tower_cab", 0) == 1 and count.get("terminal", 0) > 5
+				and count.get("hangar_roof", 0) >= 2, "airliners, terminal, tower and hangars with %d blocks" % blocks)
+		_check(specs.size() > city.size() * 0.6 and specs.size() < city.size() * 1.5,
+			"airport object count is near the city's with %d blocks (%d / %d)" % [blocks, specs.size(), city.size()])
+	var half := CityGen.map_extent(6) / 2.0
+	_check(AirportRules.altitude(-half - AirportRules.LEAD, half) > 10.0 and AirportRules.altitude(0.0, half) == 0.0
+		and AirportRules.altitude(half + AirportRules.LEAD, half) > 10.0, "the plane lands, rolls and takes off")
+	_check(AirportRules.plane_speed(0.0, half) >= AirportRules.ROLL_SPEED, "it never stops on the runway")
+	_check(EventRules.road_columns(7, -1, true, 2) == [0, 1, 2, 3, 4], "no event on the airfield")
+	_check(not EventRules.truck_turns(Vector2i(4, 3), Vector2i(0, 1), 7, -1, true, 2).has(Vector2i(1, 0)),
+		"the truck never turns onto the airfield")
+	var factory := EdibleFactory.new()
+	for kind: String in AirportMeshes.KINDS:
+		var size := AirportRules.size_of(kind)
+		var e := factory.build({"k": kind, "p": Vector3.ZERO, "r": 0.0, "s": size, "c": Color.RED})
+		var mesh: Mesh = (e.get_child(1) as MeshInstance3D).mesh
+		var box := mesh.get_aabb()
+		_check(e.transform.basis.is_equal_approx(Basis.IDENTITY) and mesh.get_surface_count() == 1
+			and box.size.x <= size.x * 1.12 and box.size.y <= size.y * 1.12 and box.size.z <= size.z * 1.12
+			and box.position.y > -size.y / 2.0 - 0.08,
+			"%s is one mesh inside its collider %s / %s" % [kind, box.size, size])
+		e.free()
+
