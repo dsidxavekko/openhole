@@ -243,7 +243,7 @@ func _watch(c: Charge, valid: bool) -> void:
 	elif c.kind == ExplosiveRules.Kind.STATION:
 		var rect := game._footprint(c.body)
 		for h in game.holes:
-			if h.alive and not h.is_shifted() and h.radius >= ExplosiveRules.STATION_TRIGGER_RADIUS \
+			if h.alive and not h.is_shifted() and h.level >= ExplosiveRules.STATION_TRIGGER_LEVEL \
 					and rect.has_point(Vector2(h.position.x, h.position.z)):
 				_light(c, ExplosiveRules.FUSES[c.kind], _new_chain(h))
 				return

@@ -28,8 +28,9 @@ const BREAKS_PER_TICK := 1
 const THROW_FORCE := 0.5
 ## Past this many live chunks a blast stops breaking more buildings.
 const DEBRIS_ROOM := 150
-## A hole this big driving under a station sets it off.
-const STATION_TRIGGER_RADIUS := 1.3
+## A station blows up under holes of this level and up: smaller ones could not
+## eat what it wrecks. Its cylinders and barrels react to any hole.
+const STATION_TRIGGER_LEVEL := 5
 ## Things this far off a road are clear of traffic and rails.
 const ROAD_MARGIN := 0.2
 ## Stations may only take the place of buildings up to this height.
