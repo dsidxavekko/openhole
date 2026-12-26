@@ -19,10 +19,12 @@ Press SHIFT and for 3.5 seconds your hole turns small and fast. Nobody can eat y
 <li>Power-ups: magnet, speed, giant, shield, extra time and freeze. The timed ones pause while you are shifted.</li>
 <li>One surprise in every match with rivals: a golden truck, a meteor or a giant robot to eat part by part.</li>
 <li>A ghost of your best run to race in Solo and the Daily challenge.</li>
-<li>Seven maps, among them a railway with an edible train and a port with stacked containers and ships.</li>
+<li>Eight maps, among them a railway with an edible train, a port with container stacks and ships, and an airport where planes land and take off.</li>
+<li>Gas cylinders, fuel barrels and petrol stations that blow up and set each other off.</li>
+<li>A replay of your best moment after the match.</li>
 <li>Optional perks before a match: a longer Shift, a head start or a stronger magnet.</li>
 <li>Eating quickly in a row builds a combo for bonus points.</li>
-<li>Skins, trails and swallow effects unlock as you play.</li>
+<li>Skins, trails and swallow effects unlock as you play. Some skins are alive: a toothy maw, an eye, a black hole and an octopus.</li>
 <li>A how-to-play sheet on first launch, a stats screen with 15 achievements and a daily streak.</li>
 <li>Low graphics for weaker phones: 30 FPS, no dynamic shadows, simpler ground and fewer particles, with a one-time hint after sustained low FPS.</li>
 <li>A left-handed layout and a screen-flash toggle.</li>

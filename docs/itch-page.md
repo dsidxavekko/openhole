@@ -30,7 +30,8 @@ in all of them. Send a friend the code of your result and they can try to beat i
 
 **Maps:** a sunny day city, a warm suburb, a moonlit night city, sandy
 **Mexico City** with terracotta low-rise blocks and a low golden sun, a snowy winter, a
-**Railway** with an edible train and the new **Port** with container stacks and ships. Cars, people
+**Railway** with an edible train, a **Port** with container stacks
+and ships, and the new **Airport**, where planes land and take off. Cars, people
 and props take their colours from the map, and every Daily challenge picks one.
 
 ## Theme: SHIFT
@@ -62,6 +63,9 @@ bigger hole appears close by and time slows down until you press the button.
 
 ## What's new since launch
 
+- **v0.10.0** — living skins (a toothy maw with grabbing tongues, an eye, a black hole,
+  an octopus), chain explosions, a replay of your best moment, an Airport map where
+  planes land and take off, and many more colours for cars and houses.
 - **v0.9.0** — much smoother play; friend's codes, a ghost of your best run, a Team
   mode, a Port map, mid-match events (golden truck, meteor, giant robot), perks, and
   trails and swallow effects to unlock.
