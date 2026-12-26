@@ -169,88 +169,95 @@ class SkinPreview extends Control:
 	## Points of the rim, drawn as one line: an arc per colour step cost
 	## thousands of draw calls for the whole grid and made phones lag.
 	const RIM := 96
-	## Seconds between two pictures; the cells take turns.
-	const STEP := 1.0 / 30.0
+	## Living skins are drawn anew every this many frames, taking turns.
+	const EVERY := 3
 
-	var skin := 0:
+	var skin := 0
+	var locked := false:
 		set(value):
-			skin = value
-			_wait = STEP * (value % 2) * 0.5
-	var locked := false
+			locked = value
+			if _lock:
+				_lock.visible = value
 	## The cell whose name is shown under the grid.
 	var shown := false
 	var _t := 0.0
-	var _wait := 0.0
-	var _circle := PackedVector2Array()
-	var _rim := PackedColorArray()
-	var _rim_radius := 0.0
+	## Three layers, so that moving one does not draw the others again: the rim
+	## (drawn once, then only turned or tinted), the living part, the padlock.
+	var _rim := Node2D.new()
+	var _face := Node2D.new()
+	var _lock := Node2D.new()
+
+	func _ready() -> void:
+		_rim.draw.connect(_draw_rim)
+		_face.draw.connect(_draw_face)
+		_lock.draw.connect(_draw_lock)
+		_lock.visible = locked
+		for layer: Node2D in [_rim, _face, _lock]:
+			add_child(layer)
+		resized.connect(_place)
+		_place()
+
+	func _place() -> void:
+		for layer: Node2D in [_rim, _face, _lock]:
+			layer.position = size / 2.0
+			layer.queue_redraw()
+
+	func _radius() -> float:
+		return minf(size.x, size.y) * 0.36
 
 	func _process(delta: float) -> void:
-		var p: int = Skins.get_skin(skin).pattern
 		# A locked skin is a still picture until it is tapped.
-		if p == Skins.Pattern.SOLID or p == Skins.Pattern.DOTS or (locked and not shown):
+		if locked and not shown:
 			return
 		_t += delta
-		_wait -= delta
-		if _wait <= 0.0:
-			_wait = maxf(_wait + STEP, 0.0)
-			queue_redraw()
+		match Skins.get_skin(skin).pattern:
+			Skins.Pattern.STRIPES:
+				_rim.rotation = -_t * 0.25 / 16.0 * TAU
+			Skins.Pattern.RAINBOW:
+				_rim.rotation = -_t * 0.15 * TAU
+			Skins.Pattern.SHIMMER:
+				_rim.rotation = _t * 2.5
+			Skins.Pattern.PULSE:
+				var glow := 0.5 + 0.5 * sin(_t * 5.0)
+				_rim.modulate = Color.WHITE.darkened(0.55 * (1.0 - glow))
+			Skins.Pattern.TEETH, Skins.Pattern.EYE, Skins.Pattern.VORTEX, Skins.Pattern.KRAKEN:
+				if (Engine.get_process_frames() + skin) % EVERY == 0:
+					_face.queue_redraw()
 
-	## Line and colours of a turning rim at time 0.
-	func _make_rim(pattern: int, col: Color, r: float) -> void:
-		_circle.clear()
-		_rim.clear()
-		_rim_radius = r
+	func _draw_rim() -> void:
+		var sk := Skins.get_skin(skin)
+		var col: Color = sk.color
+		var r := _radius()
+		_rim.draw_circle(Vector2.ZERO, r + 2.0, Color(0, 0, 0, 0.35))
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
 		for i in RIM + 1:
 			var a := TAU * i / RIM
-			_circle.append(Vector2.from_angle(a) * r)
 			var k := fposmod(a / TAU + 0.001, 1.0)
-			match pattern:
+			points.append(Vector2.from_angle(a) * r)
+			match sk.pattern:
 				Skins.Pattern.STRIPES:
-					_rim.append(col.darkened(0.65) if fposmod(k * 16.0, 1.0) < 0.25 else col)
+					colors.append(col.darkened(0.65) if fposmod(k * 16.0, 1.0) < 0.25 else col)
 				Skins.Pattern.DOTS:
-					_rim.append(col.darkened(0.5) if int(k * 48.0) % 3 != 0 else col.lightened(0.35))
+					colors.append(col.darkened(0.5) if int(k * 48.0) % 3 != 0 else col.lightened(0.35))
 				Skins.Pattern.RAINBOW:
-					_rim.append(Color.from_hsv(k, 0.85, 1.0))
+					colors.append(Color.from_hsv(k, 0.85, 1.0))
 				Skins.Pattern.SHIMMER:
-					_rim.append(col.lerp(Color.WHITE, smoothstep(0.8, 1.0, cos(a)) * 0.85))
+					colors.append(col.lerp(Color.WHITE, smoothstep(0.8, 1.0, cos(a)) * 0.85))
+				Skins.Pattern.PULSE:
+					colors.append(col.lightened(0.3))
+				_:
+					colors.append(col)
+		_rim.draw_polyline_colors(points, colors, r * 0.28, true)
+		_rim.draw_circle(Vector2.ZERO, r * 0.86, Color(0.03, 0.02, 0.06))
+		_rim.draw_circle(Vector2.ZERO, r * 0.55, Color(0, 0, 0))
 
-	func _draw_rim(pattern: int, col: Color, c: Vector2, r: float) -> void:
-		var turn := 0.0
-		match pattern:
-			Skins.Pattern.STRIPES:
-				turn = -_t * 0.25 / 16.0 * TAU
-			Skins.Pattern.RAINBOW:
-				turn = -_t * 0.15 * TAU
-			Skins.Pattern.SHIMMER:
-				turn = _t * 2.5
-			Skins.Pattern.DOTS:
-				pass
-			Skins.Pattern.PULSE:
-				col = col.darkened(0.55).lerp(col.lightened(0.3), 0.5 + 0.5 * sin(_t * 5.0))
-				draw_circle(c, r, col, false, r * 0.28, true)
-				return
-			_:
-				draw_circle(c, r, col, false, r * 0.28, true)
-				return
-		if _rim_radius != r:
-			_make_rim(pattern, col, r)
-		draw_set_transform(c, turn)
-		draw_polyline_colors(_circle, _rim, r * 0.28, true)
-		draw_set_transform(Vector2.ZERO)
+	func _draw_face() -> void:
+		SkinIcons.draw(_face, Skins.get_skin(skin).pattern, Vector2.ZERO, _radius() * 0.9, _t)
 
-	func _draw() -> void:
-		var sk := Skins.get_skin(skin)
-		var c := size / 2.0
-		var r := minf(size.x, size.y) * 0.36
-		draw_circle(c, r + 2.0, Color(0, 0, 0, 0.35))
-		_draw_rim(sk.pattern, sk.color, c, r)
-		draw_circle(c, r * 0.86, Color(0.03, 0.02, 0.06))
-		draw_circle(c, r * 0.55, Color(0, 0, 0))
-		SkinIcons.draw(self, sk.pattern, c, r * 0.9, _t)
-		if locked:
-			draw_circle(c, r * 1.2, Color(0.05, 0.05, 0.12, 0.6))
-			# Padlock.
-			var w := r * 0.7
-			draw_arc(c + Vector2(0, -r * 0.12), w * 0.36, PI, TAU, 16, Color.WHITE, 5.0, true)
-			draw_rect(Rect2(c.x - w / 2.0, c.y - r * 0.1, w, w * 0.75), Color.WHITE)
+	func _draw_lock() -> void:
+		var r := _radius()
+		_lock.draw_circle(Vector2.ZERO, r * 1.2, Color(0.05, 0.05, 0.12, 0.6))
+		var w := r * 0.7
+		_lock.draw_arc(Vector2(0, -r * 0.12), w * 0.36, PI, TAU, 16, Color.WHITE, 5.0, true)
+		_lock.draw_rect(Rect2(-w / 2.0, -r * 0.1, w, w * 0.75), Color.WHITE)
