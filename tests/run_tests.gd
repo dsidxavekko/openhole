@@ -152,7 +152,7 @@ func _init() -> void:
 	_check(Skins.unlocked_with({"shift_kills": 3}, phase), "three shift kills unlock the skin")
 	var patterns_ok := true
 	for i in Skins.count():
-		if Skins.get_skin(i).pattern < 0 or Skins.get_skin(i).pattern > Skins.Pattern.TEETH:
+		if Skins.get_skin(i).pattern < 0 or Skins.get_skin(i).pattern > Skins.Pattern.KRAKEN:
 			patterns_ok = false
 	_check(patterns_ok, "skin patterns are known to the shader")
 
@@ -857,6 +857,7 @@ func _init() -> void:
 	_test_challenge()
 	_test_perks()
 	_test_cosmetics()
+	_test_living_skins()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -1283,3 +1284,26 @@ func _test_paint_jobs() -> void:
 	for x in 200:
 		walls[ThemePalettes.vary(Color.WHITE, ThemePalettes.CITY, Vector3(x * 1.7, 0, 5))] = true
 	_check(walls.size() == ThemePalettes.MORE_CITY.size() + 1, "every extra wall colour gets used")
+
+
+func _test_living_skins() -> void:
+	print("Living skins")
+	var names := ["SKIN_EYE", "SKIN_VORTEX", "SKIN_KRAKEN"]
+	var patterns := [Skins.Pattern.EYE, Skins.Pattern.VORTEX, Skins.Pattern.KRAKEN]
+	var needs := [["classic", 2000], ["shift_kills", 10], ["battle_wins", 3]]
+	var csv := FileAccess.get_file_as_string("res://i18n/strings.csv")
+	for k in names.size():
+		var i := 14 + k
+		var skin := Skins.get_skin(i)
+		var need: Array = needs[k]
+		_check(skin.name == names[k] and skin.pattern == patterns[k] and skin.need == need, "%s keeps its index" % names[k])
+		_check(Skins.unlocked_with({need[0]: need[1]}, i) and not Skins.unlocked_with({need[0]: need[1] - 1}, i),
+			"%s unlocks at its goal" % names[k])
+		_check(csv.contains("\n%s," % names[k]), "%s is translated" % names[k])
+		for team: int in TeamRules.COLORS:
+			_check(not TeamRules.COLORS[team].has(skin.color), "%s is not a team colour" % names[k])
+	_check(MawMesh.tongues(SkinMeshes.ARMS, SkinMeshes.ARM_SEGMENTS).surface_get_array_len(0)
+		== SkinMeshes.ARMS * (SkinMeshes.ARM_SEGMENTS + 1) * MawMesh.SIDES, "every tentacle is in the one mesh")
+	var vortex := SkinMeshes.vortex()
+	_check(vortex.get_surface_count() == 1 and vortex.get_aabb().size.x > 2.4, "the vortex is one mesh, its disc wider than the hole")
+

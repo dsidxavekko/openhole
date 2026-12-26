@@ -29,6 +29,9 @@ var _material: ShaderMaterial
 var _spin := SPIN
 var _look := 0.0
 var _used := TONGUES
+## Tongues this skin has, and how many of them stay in use on Low graphics.
+var _count := TONGUES
+var _count_low := TONGUES_LOW
 
 var _state := PackedInt32Array()
 var _timer := PackedFloat32Array()
@@ -48,6 +51,21 @@ func setup(p_game: Game, p_hole: Hole) -> void:
 	game = p_game
 	hole = p_hole
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_build()
+	_prey.resize(_count)
+	_state.resize(_count)
+	_timer.resize(_count)
+	_tip.resize(_count)
+	_angle.resize(_count)
+	_dropped.resize(_count)
+	_base.resize(_count)
+	_bend.resize(_count)
+	_ends.resize(_count)
+	_reset()
+
+
+## Meshes and materials, made once.
+func _build() -> void:
 	var enamel := StandardMaterial3D.new()
 	enamel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	enamel.vertex_color_use_as_albedo = true
@@ -60,16 +78,6 @@ func setup(p_game: Game, p_hole: Hole) -> void:
 	var tongues := _add(MawMesh.tongues(), _material)
 	# The vertices are placed in the shader: never cull by the mesh bounds.
 	tongues.custom_aabb = AABB(Vector3(-600, -20, -600), Vector3(1200, 80, 1200))
-	_prey.resize(TONGUES)
-	_state.resize(TONGUES)
-	_timer.resize(TONGUES)
-	_tip.resize(TONGUES)
-	_angle.resize(TONGUES)
-	_dropped.resize(TONGUES)
-	_base.resize(TONGUES)
-	_bend.resize(TONGUES)
-	_ends.resize(TONGUES)
-	_reset()
 
 
 func _add(mesh: Mesh, material: Material) -> MeshInstance3D:
@@ -83,7 +91,7 @@ func _add(mesh: Mesh, material: Material) -> MeshInstance3D:
 
 
 func _reset() -> void:
-	for i in TONGUES:
+	for i in _count:
 		_state[i] = REST
 		_timer[i] = 0.4 + i * 0.5
 		_prey[i] = null
@@ -101,7 +109,7 @@ func _process(delta: float) -> void:
 	var center := hole.get_global_transform_interpolated().origin
 	center.y = 0.0
 	var r := lerpf(hole.last_radius, hole.radius, Engine.get_physics_interpolation_fraction())
-	_used = TONGUES_LOW if GameState.graphics == GraphicsQuality.Level.LOW else TONGUES
+	_used = _count_low if GameState.graphics == GraphicsQuality.Level.LOW else _count
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK_EVERY
@@ -111,7 +119,7 @@ func _process(delta: float) -> void:
 	for i in _used:
 		_step_tongue(i, delta, center, r)
 		busy = busy or _state[i] == GRIP
-	for i in range(_used, TONGUES):
+	for i in range(_used, _count):
 		_prey[i] = null
 		_state[i] = REST
 		_base[i] = Vector4.ZERO
@@ -120,6 +128,11 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("base", _base)
 	_material.set_shader_parameter("bend", _bend)
 	_material.set_shader_parameter("tip", _ends)
+	_animate(delta, center, r, busy)
+
+
+## What moves besides the tongues: the two rows of teeth.
+func _animate(delta: float, center: Vector3, r: float, busy: bool) -> void:
 	_spin = lerpf(_spin, SPIN_EATING if busy else SPIN, 1.0 - exp(-6.0 * delta))
 	for row: MeshInstance3D in [_outer, _inner]:
 		row.position = center
@@ -171,9 +184,8 @@ func _grab(i: int, e: Edible) -> bool:
 
 
 func _step_tongue(i: int, delta: float, center: Vector3, r: float) -> void:
-	var root := center + Vector3(cos(TAU * i / TONGUES), 0, sin(TAU * i / TONGUES)) * r * 0.15
-	root.y = -r - 1.0
-	var home := root + Vector3.UP * 0.3
+	var root := _root(i, center, r)
+	var home := _home(i, root, center, r)
 	if _tip[i] == Vector3.INF:
 		_tip[i] = home
 	_timer[i] -= delta
@@ -216,6 +228,22 @@ func _step_tongue(i: int, delta: float, center: Vector3, r: float) -> void:
 		if _state[i] == BACK and _tip[i].distance_to(home) < 0.2:
 			_state[i] = REST
 			_timer[i] = randf_range(0.8, 2.5)
+	_shape(i, root, r)
+
+
+## Where a tongue grows from, deep in the hole.
+func _root(i: int, center: Vector3, r: float) -> Vector3:
+	var a := TAU * i / _count
+	return center + Vector3(cos(a) * r * 0.15, -r - 1.0, sin(a) * r * 0.15)
+
+
+## Where an idle tongue waits.
+func _home(_i: int, root: Vector3, _center: Vector3, _r: float) -> Vector3:
+	return root + Vector3.UP * 0.3
+
+
+## Turns the tip position into the curve the shader draws.
+func _shape(i: int, root: Vector3, r: float) -> void:
 	var tip := _tip[i]
 	# The arc leads up through the middle and over the rim, not through it.
 	# Bending inside the hole keeps a far tongue above the ground at the rim.

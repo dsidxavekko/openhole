@@ -202,8 +202,7 @@ class SkinPreview extends Control:
 			draw_arc(c, r, a0, a1 + 0.02, 3, k, r * 0.28, true)
 		draw_circle(c, r * 0.86, Color(0.03, 0.02, 0.06))
 		draw_circle(c, r * 0.55, Color(0, 0, 0))
-		if sk.pattern == Skins.Pattern.TEETH:
-			MawIcon.draw(self, c, r * 0.9, _t)
+		SkinIcons.draw(self, sk.pattern, c, r * 0.9, _t)
 		if locked:
 			draw_circle(c, r * 1.2, Color(0.05, 0.05, 0.12, 0.6))
 			# Padlock.

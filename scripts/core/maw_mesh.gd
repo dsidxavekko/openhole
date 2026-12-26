@@ -38,24 +38,24 @@ static func teeth(count: int, root: float, point: float, y: float, light: float)
 	return mesh
 
 
-static func tongues() -> ArrayMesh:
+static func tongues(count := TONGUES, segments := SEGMENTS, sides := SIDES) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var index := PackedInt32Array()
-	for t in TONGUES:
+	for t in count:
 		var first := verts.size()
-		for s in SEGMENTS + 1:
+		for s in segments + 1:
 			# Rows get denser near the end, where the tip is rounded.
-			var along := 1.0 - pow(1.0 - float(s) / SEGMENTS, 1.6)
-			for k in SIDES:
+			var along := 1.0 - pow(1.0 - float(s) / segments, 1.6)
+			for k in sides:
 				verts.append(Vector3.ZERO)
-				uv.append(Vector2(along, float(k) / SIDES))
+				uv.append(Vector2(along, float(k) / sides))
 				uv2.append(Vector2(t, 0))
-				if s < SEGMENTS:
-					var a := first + s * SIDES + k
-					var b := first + s * SIDES + (k + 1) % SIDES
-					index.append_array([a, b, a + SIDES, b, b + SIDES, a + SIDES])
+				if s < segments:
+					var a := first + s * sides + k
+					var b := first + s * sides + (k + 1) % sides
+					index.append_array([a, b, a + sides, b, b + sides, a + sides])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

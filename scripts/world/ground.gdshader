@@ -209,6 +209,19 @@ vec3 rim_color(vec3 c, int pattern, highp vec2 q, highp float u, highp float r) 
 		return mix(c, vec3(1.0), hl * 0.85);
 	} else if (pattern == 6) { // teeth: lumpy gums (the teeth are meshes, see Maw)
 		return c * (0.6 + 0.4 * abs(sin(ang * 7.0 + TIME * 0.6))) * mix(0.75, 1.0, u);
+	} else if (pattern == 7) { // eye: veined flesh around the socket (see EyeLook)
+		float vein = smoothstep(0.93, 1.0, sin(ang * 13.0 + sin(ang * 5.0 + u * 4.0) * 2.0));
+		return mix(c * mix(0.55, 1.05, u), c * vec3(0.55, 0.15, 0.2), vein);
+	} else if (pattern == 8) { // vortex: hot streaks spiralling into a dark violet edge
+		float s = smoothstep(0.35, 1.0, sin(ang * 5.0 + u * 5.0 + TIME * 4.0));
+		return mix(vec3(0.05, 0.01, 0.12), mix(c, vec3(1.0, 0.85, 0.5), 1.0 - u), s * (1.0 - u * 0.6));
+	} else if (pattern == 9) { // kraken: wet sea rock with pale rings (tentacles: see Kraken)
+		float n = max(9.0, floor(r * 5.0));
+		float cell = fract(ang / TAU * n) - 0.5;
+		float dd = length(vec2(cell * 2.4, (u - 0.5) * 2.2));
+		float ring = smoothstep(0.3, 0.4, dd) * (1.0 - smoothstep(0.6, 0.72, dd));
+		vec3 sea = c * (0.35 + 0.12 * sin(ang * 3.0 - TIME * 1.5));
+		return mix(sea, min(c * 1.6 + 0.1, vec3(1.0)), ring);
 	}
 	return c;
 }
