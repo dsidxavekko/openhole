@@ -4,7 +4,8 @@ extends RefCounted
 ## them are cosmetic: no pull, no points, no physics.
 
 
-static func attach(game: Game, hole: Hole) -> void:
+## `replay`: a world of stand-ins to live in; nothing there can be grabbed.
+static func attach(game: Game, hole: Hole, replay: Node = null) -> void:
 	var look: Node3D = null
 	match hole.pattern:
 		Skins.Pattern.TEETH:
@@ -16,5 +17,7 @@ static func attach(game: Game, hole: Hole) -> void:
 		Skins.Pattern.KRAKEN:
 			look = Kraken.new()
 	if look:
-		game.add_child(look)
+		if replay and look is Maw:
+			(look as Maw).hunts = false
+		(replay if replay else game as Node).add_child(look)
 		look.call("setup", game, hole)

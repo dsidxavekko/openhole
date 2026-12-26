@@ -304,6 +304,8 @@ func _spawn(e: Edible, frozen: bool) -> Array[Edible]:
 	for d in out:
 		d.weight = chunk_weight
 	fractured += 1
+	if game is Game:
+		(game as Game).replay.on_break(e, out)
 	_remove(e)
 	return out
 

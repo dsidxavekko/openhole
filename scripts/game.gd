@@ -93,6 +93,7 @@ var team := TeamPlay.new(self)
 var goal := ChallengeGoal.new(self)
 var perk := MatchPerk.new(self)
 var explosions := Explosions.new(self)
+var replay := MatchReplay.new(self)
 
 
 func _ready() -> void:
@@ -167,7 +168,8 @@ func _ready() -> void:
 		if mode != GameState.Mode.SOLO:
 			lesson.stage = 1
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--screenshot="):
+		# With --replay the frame is taken inside the replay (ReplayPlayer).
+		if arg.begins_with("--screenshot=") and not "--replay" in OS.get_cmdline_user_args():
 			_take_screenshot(arg.trim_prefix("--screenshot="))
 
 
@@ -206,7 +208,9 @@ func _notification(what: int) -> void:
 		return
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if hud.has_results():
+			if replay.playing():
+				replay.stop()
+			elif hud.has_results():
 				_go_menu()
 			elif hud.is_paused():
 				# Back leaves the settings sub-page first.
@@ -475,6 +479,7 @@ func _physics_process(delta: float) -> void:
 		_frames += 1
 	_last_tick_us = now
 	ghost.step(delta)
+	replay.step(delta)
 	_check_end()
 
 
@@ -772,12 +777,12 @@ func _eat(e: Edible, h: Hole) -> void:
 	if debris:
 		demolition.forget(e)
 		demolition.release(e)
+	var gained := 0
 	if h and h.alive:
 		# A shifted hole only finishes off things already falling in: they are
 		# worth nothing, so they build no streak and give no credit towards the
 		# city (the Solo medal and records are counted by value).
 		var shifted := h.is_shifted()
-		var gained := 0
 		if not shifted:
 			# Chunks of one building do not build up a streak on their own.
 			gained = h.streak_points(e.points) if debris else h.combo_points(e.points)
@@ -797,6 +802,7 @@ func _eat(e: Edible, h: Hole) -> void:
 			fx.eat_feedback(e, h, gained)
 	if e.has_meta("event"):
 		events.on_eaten(e, h)
+	replay.on_eaten(e, h, gained)
 	e.queue_free()
 
 
@@ -982,6 +988,7 @@ func _eat_hole(a: Hole, b: Hole) -> void:
 	var crowned := a == player and b == crown.leader
 	var bounty := HoleRules.bounty(a.points, b.points) if crowned else 0
 	a.add_points(base)
+	replay.on_hole_eaten(a, b, shifted, crowned)
 	# Swap chain: the player's shift kills in quick succession pay extra.
 	var chain_bonus := 0
 	if shifted and a == player:

@@ -859,6 +859,7 @@ func _init() -> void:
 	_test_cosmetics()
 	_test_living_skins()
 	_test_explosives()
+	_test_replay()
 
 	print("FAILED: %d" % _fails if _fails else "ALL PASSED")
 	quit(1 if _fails else 0)
@@ -1339,3 +1340,36 @@ func _test_explosives() -> void:
 	_check(absi(sum - station.points) <= parts.size(), "a wrecked station is worth what it was")
 	_check(not overlap, "station parts do not start inside each other")
 	station.free()
+
+
+func _test_replay() -> void:
+	print("Replay")
+	var ring := FrameRing.new(4)
+	for i in 6:
+		ring.push()
+	_check(ring.count == 4 and ring.slot(0) == 2 and ring.slot(3) == 1, "a full ring keeps the newest frames in order")
+	ring.clear()
+	_check(ring.count == 0 and ring.push() == 0, "a cleared ring starts over")
+	_check(ReplayRules.bite(0, 500, false) == 0.0, "a shifted bite that paid nothing is worth nothing")
+	_check(ReplayRules.bite(50, 40, false) > ReplayRules.bite(50, 5, false), "a big bite beats the same points in crumbs")
+	_check(ReplayRules.bite(50, 40, true) == 50.0, "a chunk is not a big bite")
+	var plain := ReplayRules.kill(100, false, false)
+	_check(ReplayRules.kill(100, true, false) > plain and ReplayRules.kill(100, false, true) > plain,
+		"Shift and crown kills beat a plain kill")
+	var finder := MomentFinder.new()
+	finder.add(1.0, ReplayRules.MIN_SCORE * 0.5)
+	_check(not finder.pending(), "a small bite is no moment")
+	finder.add(1.5, ReplayRules.MIN_SCORE)
+	_check(finder.pending() and not finder.due(1.6) and finder.due(1.5 + ReplayRules.TAIL),
+		"a moment is copied after its tail")
+	finder.take()
+	var first := finder.best
+	_check(is_equal_approx(first, ReplayRules.MIN_SCORE * 1.5) and not finder.pending(), "points close together add up")
+	_check(is_equal_approx(finder.recent(20.0), 0.0), "old points leave the window")
+	finder.add(20.0, first * 1.05)
+	_check(not finder.pending(), "a barely better moment keeps the old clip")
+	finder.add(40.0, first * 2.0)
+	_check(finder.pending(), "a clearly better moment replaces it")
+	for i in 40:
+		finder.add(60.0 + i * 0.5, ReplayRules.MIN_SCORE)
+	_check(finder.recent(79.5) <= ReplayRules.MIN_SCORE * MomentFinder.SPAN, "a moment spans only part of a clip")

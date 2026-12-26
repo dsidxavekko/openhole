@@ -37,6 +37,7 @@ func finish() -> void:
 	for h in game.holes:
 		h.move_dir = Vector2.ZERO
 	game._update_hud()
+	game.replay.finish()
 	# Smoke runs must not touch the player's records; --save-run is for testing them.
 	var save := not GameState.autoplay or "--save-run" in OS.get_cmdline_user_args()
 	# A friend's Daily code must not touch the streak, missions or records.
@@ -160,6 +161,8 @@ func finish() -> void:
 		game.hud.on_same_map = func():
 			GameState.replay_seed = true
 			game.hud.play_again.emit()
+	if game.replay.has_clip():
+		game.hud.on_replay = game.replay.start
 	game.hud.show_results(title, lines, share_text)
 	var all_powerups := 0
 	var bot_shifts := 0
@@ -172,5 +175,8 @@ func finish() -> void:
 		game._flung.size(), game._best_item, game.demolition.fractured, game.demolition.debris_peak, game._frame_ms_sum / maxf(game._frames, 1),
 		game.player.shifts_used, game.player.holes_eaten_shifted, game._shift_chain_max, bot_shifts])
 	# A pending dev screenshot (of this very screen) quits the game itself.
-	if GameState.autoplay and not Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--screenshot=")):
+	# `--replay` opens the best moment first; ReplayPlayer quits when it ends.
+	if "--replay" in OS.get_cmdline_user_args() and game.replay.has_clip():
+		game.replay.start()
+	elif GameState.autoplay and not Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--screenshot=")):
 		game.get_tree().quit()

@@ -284,3 +284,6 @@ SKIN_KRAKEN,Octopus,Восьминіг
 BLAST_CHAIN,Chain x%d!,Вибухи x%d!
 HELP_BOOM_T,Explosions,Вибухи
 HELP_BOOM,"Gas cylinders, fuel barrels and petrol stations blow up when you swallow or bump them, wreck what is around and set each other off. A blast slows you for a moment.","Газові балони, бочки з пальним і заправки вибухають, коли ковтаєш або зачіпаєш їх, трощать усе довкола й підпалюють одне одного. Вибух на мить сповільнює тебе."
+BEST_MOMENT,Best moment,Найкращий момент
+REPLAY,REPLAY,ПОВТОР
+REPLAY_SKIP,Tap to skip,"Торкнися, щоб пропустити"

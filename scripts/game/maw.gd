@@ -23,6 +23,8 @@ enum { REST, REACH, GRIP, BACK, LICK }
 
 var game: Game
 var hole: Hole
+## Off in a replay: there the tongues only lick.
+var hunts := true
 var _outer: MeshInstance3D
 var _inner: MeshInstance3D
 var _material: ShaderMaterial
@@ -113,7 +115,7 @@ func _process(delta: float) -> void:
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK_EVERY
-		if not hole.is_shifted():
+		if hunts and not hole.is_shifted():
 			_find_prey(center, r)
 	var busy := false
 	for i in _used:

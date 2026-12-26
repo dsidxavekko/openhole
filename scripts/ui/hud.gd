@@ -23,6 +23,9 @@ var _info_label: Label
 var _ghost_label: Label
 ## Set before show_results to offer a rematch on the same map.
 var on_same_map := Callable()
+## Set before show_results when there is a best moment to replay.
+var on_replay := Callable()
+var replay_button: Button
 var _notice: Label
 var _results: PanelContainer
 var _results_box: VBoxContainer
@@ -632,6 +635,9 @@ func show_results(title: String, lines: Array, share_text := "") -> void:
 		_results_box.add_child(share)
 	if on_same_map.is_valid():
 		_results_box.add_child(_button(tr("SAME_MAP"), on_same_map))
+	if on_replay.is_valid():
+		replay_button = _button(tr("BEST_MOMENT"), on_replay)
+		_results_box.add_child(replay_button)
 	_results_box.add_child(_button(tr("PLAY_AGAIN"), func(): play_again.emit()))
 	_results_box.add_child(_button(tr("MENU"), func(): to_menu.emit()))
 	_results.visible = true
