@@ -53,8 +53,8 @@ theme was SHIFT.
   small for a skyscraper can still bite pieces off it.
 - **Chain explosions:** gas cylinders, fuel barrels and petrol stations blow up, wreck the block
   and set each other off.
-- **Seven maps:** day city, suburb, night, Mexico City, winter, a railway with an edible train,
-  and a port with container stacks and ships.
+- **Eight maps:** day city, suburb, night, Mexico City, winter, a railway with an edible train,
+  a port with container stacks and ships, and an airport where planes land and take off.
 - **Surprises:** a golden truck, a meteor or a giant robot in every match with rivals.
 - **Best-moment replay:** after a match, watch five seconds of your biggest bite or finest kill.
 - **A ghost of your best run** to race in Solo and the Daily challenge.
