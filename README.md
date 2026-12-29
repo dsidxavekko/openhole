@@ -56,13 +56,16 @@ theme was SHIFT.
 - **Eight maps:** day city, suburb, night, Mexico City, winter, a railway with an edible train,
   a port with container stacks and ships, and an airport where planes land and take off.
 - **Surprises:** a golden truck, a meteor or a giant robot in every match with rivals.
-- **Best-moment replay:** after a match, watch five seconds of your biggest bite or finest kill.
+- **Weather:** some matches bring fog, rain or a wind that speeds up the traffic. Now and then a
+  hurricane crosses the city and blows points out of every hole it covers, unless you Shift.
+- **Best-moment replay:** after a match, watch five seconds of your biggest bite or finest kill,
+  and save it as an animated GIF.
 - **A ghost of your best run** to race in Solo and the Daily challenge.
 - **Six power-ups:** magnet, speed, giant, shield, extra time and freeze.
 - **Perks** before a match, if you want one: a longer Shift, a head start or a stronger magnet.
   They keep separate records.
 - **Goals:** daily missions, a weekly challenge, a crown on the leader with a bounty,
-  15 achievements, and skins, trails and swallow effects to unlock.
+  15 achievements (three of them secret), and skins, trails and swallow effects to unlock.
 - **Living skins:** a maw with spinning teeth and grabbing tongues, an eye that watches your
   next meal, a swirling black hole and an octopus.
 
@@ -105,6 +108,8 @@ Screenshots for development:
 ```sh
 godot --path . --rendering-driver opengl3 -- --screenshot=menu.png
 godot --path . --rendering-driver opengl3 -- --autoplay --mode=classic --theme=port --screenshot=match.png --shot-delay=18
+godot --path . --rendering-driver opengl3 -- --autoplay --mode=classic --weather=fog --screenshot=fog.png
+godot --path . --rendering-driver opengl3 -- --autoplay --mode=classic --replay --gif   # saves the best moment to user://exports
 ```
 
 ## How it works
