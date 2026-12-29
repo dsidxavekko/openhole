@@ -142,6 +142,24 @@ func _init() -> void:
 	_check(StormRules.centre_at(0.0, storm_from, storm_to) == storm_from, "the storm starts at its entry point")
 	_check(StormRules.centre_at(StormRules.DURATION, storm_from, storm_to) == storm_to, "the storm ends at its exit point")
 
+	print("GIF encoder")
+	var white := PackedByteArray([255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255])
+	_check(GifEncoder.indices(white, 4) == PackedByteArray([255, 255, 255, 255]), "white maps to the last palette entry")
+	var black := PackedByteArray([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255])
+	_check(GifEncoder.indices(black, 4) == PackedByteArray([0, 0, 0, 0]), "black maps to the first palette entry")
+	var gif := GifEncoder.encode(2, 2, 10, [white])
+	_check(gif.slice(0, 6).get_string_from_ascii() == "GIF89a", "a GIF starts with the GIF89a signature")
+	_check(gif[gif.size() - 1] == 0x3B, "a GIF ends with the trailer byte")
+	var flat := PackedByteArray()
+	flat.resize(1000)
+	_check(GifEncoder.lzw(flat).size() < 200, "a run of one colour compresses well")
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 3
+	var mixed := PackedByteArray()
+	for i in 30000:
+		mixed.append(noise.randi() % 256)
+	_check(GifEncoder.lzw(mixed).size() > 0, "long noisy data fills and resets the code table without failing")
+
 	print("Graphics quality")
 	_check(GraphicsQuality.KEYS.size() == 3, "three quality presets")
 	_check(GraphicsQuality.preset(0)["shadow"] < GraphicsQuality.preset(2)["shadow"], "low uses a smaller shadow atlas")
