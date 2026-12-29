@@ -291,3 +291,5 @@ THEME_AIRPORT,Airport,Аеропорт
 WEATHER_FOG,Fog rolls in,Насувається туман
 WEATHER_RAIN,It is raining,Іде дощ
 WEATHER_WIND,Strong wind: traffic speeds up,Сильний вітер: машини їдуть швидше
+STORM_START,Hurricane! Points are being blown away,Ураган! Очки здуває з дірок
+STORM_END,The storm has passed,Ураган минув

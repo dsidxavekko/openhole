@@ -94,6 +94,7 @@ var results := MatchResults.new(self)
 var ghost := GhostReplay.new(self)
 var events := MatchEvents.new(self)
 var weather := MatchWeather.new(self)
+var storm := MatchStorm.new(self)
 var team := TeamPlay.new(self)
 var goal := ChallengeGoal.new(self)
 var perk := MatchPerk.new(self)
@@ -140,6 +141,7 @@ func _ready() -> void:
 	fx.make_bursts()
 	events.setup()
 	weather.setup(events.seed_value)
+	storm.setup(events.seed_value)
 	if GameState.trail != Cosmetics.Trail.NONE:
 		var trail := PlayerTrail.new()
 		add_child(trail)
@@ -469,6 +471,7 @@ func _physics_process(delta: float) -> void:
 	field.step(delta)
 	events.step(delta)
 	weather.step(delta)
+	storm.step(delta)
 	_swallow_step()
 	explosions.step(delta)
 	if not attract:

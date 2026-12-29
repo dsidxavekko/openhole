@@ -121,6 +121,27 @@ func _init() -> void:
 	_check(WeatherRules.forced("rain") == WeatherRules.Kind.RAIN, "the dev flag names a weather")
 	_check(WeatherRules.forced("snow") == WeatherRules.Kind.CLEAR, "an unknown dev flag means clear")
 
+	print("Storm")
+	var storm_pts := 100
+	var storm_acc := 0.0
+	for tick in 60:
+		var step_r := StormRules.drain(storm_pts, 1.0 / 60.0, storm_acc)
+		storm_pts = int(step_r[0])
+		storm_acc = float(step_r[1])
+	_check(storm_pts == 97, "a hole loses the drain share of its points each second")
+	_check(StormRules.covers(Vector2.ZERO, Vector2(10, 0)), "a point near the storm is inside it")
+	_check(not StormRules.covers(Vector2.ZERO, Vector2(StormRules.RADIUS + 5.0, 0)), "a point far from the storm is outside")
+	_check(StormRules.roll(7) == StormRules.roll(7), "the same seed rolls the same storm")
+	var storm_hits := 0
+	for seed_value in 1000:
+		if StormRules.roll(seed_value)["hit"]:
+			storm_hits += 1
+	_check(storm_hits > 40 and storm_hits < 130, "a storm is rare, not every match")
+	var storm_from := Vector2(-1, 0.5)
+	var storm_to := Vector2(1, -0.5)
+	_check(StormRules.centre_at(0.0, storm_from, storm_to) == storm_from, "the storm starts at its entry point")
+	_check(StormRules.centre_at(StormRules.DURATION, storm_from, storm_to) == storm_to, "the storm ends at its exit point")
+
 	print("Graphics quality")
 	_check(GraphicsQuality.KEYS.size() == 3, "three quality presets")
 	_check(GraphicsQuality.preset(0)["shadow"] < GraphicsQuality.preset(2)["shadow"], "low uses a smaller shadow atlas")
