@@ -64,8 +64,9 @@ func _ready() -> void:
 	body.add_child(list)
 	for i in Achievements.count():
 		var got := earned.has(i)
-		var text := ("✓  " if got else "•  ") + Achievements.name_of(i)
-		if not got:
+		var hidden := Achievements.is_hidden(i, stats)
+		var text := ("✓  " if got else "•  ") + ("???" if hidden else Achievements.name_of(i))
+		if not got and not hidden:
 			text += "   " + Achievements.progress_text(i, stats)
 		var row := UiTheme.label(text, 24, HORIZONTAL_ALIGNMENT_LEFT, 600 if got else 500)
 		row.modulate = Color.WHITE if got else Color(1, 1, 1, 0.55)

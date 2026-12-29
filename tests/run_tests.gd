@@ -99,6 +99,11 @@ func _init() -> void:
 	_check(Achievements.new_set({}, {"total_eaten": 1}) == [0], "a new achievement is reported once")
 	_check(Achievements.new_set({"total_eaten": 1}, {"total_eaten": 1}).is_empty(), "nothing new without progress")
 	_check(Achievements.progress_text(8, {"solo": 12.5}) == "12/40%", "solo progress uses percent")
+	var secret_i := Achievements.LIST.find_custom(func(a): return a.get("secret", false))
+	_check(secret_i >= 0, "at least one achievement is secret")
+	_check(Achievements.is_hidden(secret_i, {}), "a secret achievement is hidden before it is earned")
+	_check(not Achievements.is_hidden(0, {}), "an ordinary achievement is never hidden")
+	_check(not Achievements.is_hidden(secret_i, everything), "a secret achievement shows once earned")
 
 	print("Graphics quality")
 	_check(GraphicsQuality.KEYS.size() == 3, "three quality presets")

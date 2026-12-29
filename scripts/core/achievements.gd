@@ -2,20 +2,21 @@ class_name Achievements
 extends RefCounted
 ## Lifetime achievements, checked against counters stored in Save.
 
-## stat: key in the stats dictionary; need: threshold.
+## stat: key in the stats dictionary; need: threshold;
+## secret: name and progress stay hidden on the stats screen until earned.
 const LIST := [
 	{"key": "ACH_FIRST_BITE", "stat": "total_eaten", "need": 1},
 	{"key": "ACH_HUNDRED", "stat": "total_eaten", "need": 100},
 	{"key": "ACH_THOUSAND", "stat": "total_eaten", "need": 1000},
-	{"key": "ACH_FIVE_THOUSAND", "stat": "total_eaten", "need": 5000},
+	{"key": "ACH_FIVE_THOUSAND", "stat": "total_eaten", "need": 5000, "secret": true},
 	{"key": "ACH_FIRST_SHIFT", "stat": "shift_kills", "need": 1},
 	{"key": "ACH_TEN_SHIFT", "stat": "shift_kills", "need": 10},
 	{"key": "ACH_CLASSIC_1000", "stat": "classic", "need": 1000},
 	{"key": "ACH_CLASSIC_3000", "stat": "classic", "need": 3000},
 	{"key": "ACH_SOLO_40", "stat": "solo", "need": 40},
-	{"key": "ACH_SOLO_60", "stat": "solo", "need": 60},
+	{"key": "ACH_SOLO_60", "stat": "solo", "need": 60, "secret": true},
 	{"key": "ACH_BATTLE_WIN", "stat": "battle_wins", "need": 1},
-	{"key": "ACH_BATTLE_FIVE", "stat": "battle_wins", "need": 5},
+	{"key": "ACH_BATTLE_FIVE", "stat": "battle_wins", "need": 5, "secret": true},
 	{"key": "ACH_MATCHES_10", "stat": "matches", "need": 10},
 	{"key": "ACH_STREAK_3", "stat": "best_daily_streak", "need": 3},
 	{"key": "ACH_STREAK_7", "stat": "best_daily_streak", "need": 7},
@@ -49,6 +50,11 @@ static func new_set(before: Dictionary, after: Dictionary) -> Array[int]:
 		if not had.has(i):
 			out.append(i)
 	return out
+
+
+## True while the achievement is secret and not yet earned.
+static func is_hidden(i: int, stats: Dictionary) -> bool:
+	return bool(LIST[i].get("secret", false)) and not earned_set(stats).has(i)
 
 
 ## "12/100" or "35/40%", for the locked rows on the stats screen.
