@@ -47,6 +47,8 @@ func _fill() -> void:
 	_add(ring.mesh, ring.material_override)
 	game.fx.ring(position, 0.01, 0.02, Color.WHITE)
 	game.explosions.warm_up(self)
+	if game.storm.sample() != null:
+		_add(game.storm.sample())
 	for body: Edible in game.events.samples():
 		var look := body.get_child(body.get_child_count() - 1) as Node3D
 		body.remove_child(look)
