@@ -30,6 +30,7 @@ func build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
+	game.world_env = env
 	game.add_child(we)
 
 	game.sun = DirectionalLight3D.new()

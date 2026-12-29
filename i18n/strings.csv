@@ -288,3 +288,6 @@ BEST_MOMENT,Best moment,Найкращий момент
 REPLAY,REPLAY,ПОВТОР
 REPLAY_SKIP,Tap to skip,"Торкнися, щоб пропустити"
 THEME_AIRPORT,Airport,Аеропорт
+WEATHER_FOG,Fog rolls in,Насувається туман
+WEATHER_RAIN,It is raining,Іде дощ
+WEATHER_WIND,Strong wind: traffic speeds up,Сильний вітер: машини їдуть швидше

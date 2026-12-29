@@ -121,10 +121,11 @@ func step(delta: float) -> void:
 			var dsign := signf(fwd.x if horizontal else fwd.z)
 			var half_len: float = e.extent * 0.5
 			var s: float = e.position.dot(fwd)
-			var target: float = s + e.move_speed * delta
+			var pace: float = e.move_speed * delta * game.weather.traffic_scale()
+			var target: float = s + pace
 			if not green:
 				var line := _stop_line(s + half_len, dsign)
-				if line < INF and s + half_len + e.move_speed * delta > line:
+				if line < INF and s + half_len + pace > line:
 					target = minf(target, line - half_len)
 			if leader_back < INF:
 				target = minf(target, leader_back - half_len - 1.5)
