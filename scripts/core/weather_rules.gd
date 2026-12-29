@@ -12,6 +12,10 @@ const NAMES := ["", "WEATHER_FOG", "WEATHER_RAIN", "WEATHER_WIND"]
 ## every other weather shows up in about one match in ten.
 const ROLL_EDGES := [0.7, 0.8, 0.9, 1.0]
 
+## Rain is off until it looks better: its rolls give clear weather, so the other
+## seeds keep theirs. `--weather=rain` still shows it.
+const RAIN_ENABLED := false
+
 const FOG_DENSITY := 0.004
 const RAIN_FOG_DENSITY := 0.0015
 const WIND_TRAFFIC := 1.35
@@ -35,7 +39,7 @@ static func forced(name: String) -> int:
 static func kind_for(roll: float) -> int:
 	for i in ROLL_EDGES.size():
 		if roll < ROLL_EDGES[i]:
-			return i
+			return Kind.CLEAR if i == Kind.RAIN and not RAIN_ENABLED else i
 	return Kind.WIND
 
 

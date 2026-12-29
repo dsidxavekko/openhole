@@ -56,8 +56,7 @@ theme was SHIFT.
 - **Eight maps:** day city, suburb, night, Mexico City, winter, a railway with an edible train,
   a port with container stacks and ships, and an airport where planes land and take off.
 - **Surprises:** a golden truck, a meteor or a giant robot in every match with rivals.
-- **Weather:** some matches bring fog, rain or a wind that speeds up the traffic. Now and then a
-  hurricane crosses the city and blows points out of every hole it covers, unless you Shift.
+- **Weather:** some matches bring fog or a wind that speeds up the traffic.
 - **Best-moment replay:** after a match, watch five seconds of your biggest bite or finest kill,
   and save it as an animated GIF, or share it straight from the phone.
 - **A ghost of your best run** to race in Solo and the Daily challenge.

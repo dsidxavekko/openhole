@@ -110,10 +110,14 @@ func _init() -> void:
 	_check(WeatherRules.kind_for(0.999) == WeatherRules.Kind.WIND, "the highest roll is wind")
 	_check(WeatherRules.seed_roll(42) == WeatherRules.seed_roll(42), "the same seed rolls the same weather")
 	var clear_count := 0
+	var rain_count := 0
 	for seed_value in 1000:
 		if WeatherRules.kind_for(WeatherRules.seed_roll(seed_value)) == WeatherRules.Kind.CLEAR:
 			clear_count += 1
-	_check(clear_count > 640 and clear_count < 760, "clear weather is common but not every match")
+		if WeatherRules.kind_for(WeatherRules.seed_roll(seed_value)) == WeatherRules.Kind.RAIN:
+			rain_count += 1
+	_check(clear_count > 640 and clear_count < 860, "clear weather is common but not every match")
+	_check((rain_count > 0) == WeatherRules.RAIN_ENABLED, "rain is rolled only while it is enabled")
 	_check(WeatherRules.traffic_scale(WeatherRules.Kind.WIND) > 1.0, "wind speeds up the traffic")
 	_check(WeatherRules.traffic_scale(WeatherRules.Kind.RAIN) == 1.0, "rain leaves the traffic alone")
 	_check(WeatherRules.sun_scale(WeatherRules.Kind.RAIN) < 1.0, "rain dims the sun")

@@ -31,7 +31,7 @@ func setup(seed_value: int) -> void:
 		return
 	var r := StormRules.roll(seed_value)
 	var args := OS.get_cmdline_user_args()
-	_hit = r.hit or "--storm" in args or "--storm-near" in args
+	_hit = (StormRules.ENABLED and r.hit) or "--storm" in args or "--storm-near" in args
 	if not _hit:
 		return
 	_length = game.time_left

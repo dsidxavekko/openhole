@@ -4,6 +4,8 @@ extends RefCounted
 ## of every hole it covers. Rolled from the match seed, so a shared seed brings
 ## the same storm.
 
+## Off until it looks better; `--storm` and `--storm-near` still show it.
+const ENABLED := false
 ## Share of matches that get a storm.
 const CHANCE := 0.08
 ## Earliest and latest start, as shares of the match length.
