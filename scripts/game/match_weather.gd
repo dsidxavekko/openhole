@@ -3,6 +3,9 @@ extends RefCounted
 ## The weather of one match: fog and dimmer light in the environment, rain
 ## particles that follow the player, and a faster traffic in the wind.
 
+## Camera distance the rain is sized for; it scales with the real one.
+const RAIN_VIEW := 30.0
+
 var game: Game
 var kind := WeatherRules.Kind.CLEAR
 var _rain: GPUParticles3D
@@ -34,7 +37,9 @@ func setup(seed_value: int) -> void:
 ## Per-tick part: the rain follows the player, the notice waits for the HUD.
 func step(_delta: float) -> void:
 	if _rain != null and is_instance_valid(game.player):
-		_rain.global_position = game.player.position + Vector3(0, 26, 0)
+		# The camera backs off as the hole grows: the rain keeps its size on screen.
+		var k := maxf(game.camera.position.distance_to(game.player.position) / RAIN_VIEW, 0.5)
+		_rain.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * k), game.player.position + Vector3(0, 26.0 * k, 0))
 	if _notice_left and game.hud != null:
 		_notice_left = false
 		game.hud.notice(tr(WeatherRules.NAMES[kind]), 2.5)
@@ -70,12 +75,14 @@ func _make_rain() -> GPUParticles3D:
 	mat.emission_box_extents = Vector3(24, 1, 24)
 	p.process_material = mat
 	var drop := QuadMesh.new()
-	drop.size = Vector2(0.09, 1.1)
+	drop.size = Vector2(0.12, 1.9)
 	var drop_mat := StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.82, 0.9, 1.0, 0.5)
+	drop_mat.albedo_color = Color(0.5, 0.68, 0.95, 0.75)
 	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	drop_mat.billboard_keep_scale = true
+	drop_mat.disable_fog = true
 	drop.material = drop_mat
 	p.draw_pass_1 = drop
 	p.top_level = true

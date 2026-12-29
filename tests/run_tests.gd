@@ -113,7 +113,7 @@ func _init() -> void:
 	for seed_value in 1000:
 		if WeatherRules.kind_for(WeatherRules.seed_roll(seed_value)) == WeatherRules.Kind.CLEAR:
 			clear_count += 1
-	_check(clear_count > 500 and clear_count < 700, "clear weather is common but not every match")
+	_check(clear_count > 640 and clear_count < 760, "clear weather is common but not every match")
 	_check(WeatherRules.traffic_scale(WeatherRules.Kind.WIND) > 1.0, "wind speeds up the traffic")
 	_check(WeatherRules.traffic_scale(WeatherRules.Kind.RAIN) == 1.0, "rain leaves the traffic alone")
 	_check(WeatherRules.sun_scale(WeatherRules.Kind.RAIN) < 1.0, "rain dims the sun")

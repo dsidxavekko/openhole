@@ -10,14 +10,14 @@ const NAMES := ["", "WEATHER_FOG", "WEATHER_RAIN", "WEATHER_WIND"]
 
 ## Upper bounds of the roll for CLEAR, FOG, RAIN and WIND: clear is common,
 ## every other weather shows up in about one match in ten.
-const ROLL_EDGES := [0.6, 0.7, 0.8, 1.0]
+const ROLL_EDGES := [0.7, 0.8, 0.9, 1.0]
 
 const FOG_DENSITY := 0.004
 const RAIN_FOG_DENSITY := 0.0015
 const WIND_TRAFFIC := 1.35
 const RAIN_SUN := 0.6
 const FOG_SUN := 0.75
-const RAIN_AMOUNT := 90
+const RAIN_AMOUNT := 260
 
 
 static func seed_roll(seed_value: int) -> float:
