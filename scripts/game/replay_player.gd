@@ -6,6 +6,9 @@ extends Node
 
 ## Seconds the last frame stays.
 const HOLD := 0.7
+const GIF_FPS := 10.0
+const GIF_WIDTH := 240
+const GIF_MAX_FRAMES := 80
 ## Taps before this are ignored: the one that opened the replay must not close it.
 const GRACE := 0.25
 ## A longer step between two frames is a respawn, not movement.
@@ -32,6 +35,7 @@ var _camera_was := Vector3.ZERO
 var _paused_was := false
 var _armed := false
 var _stopped := false
+var _exporting := false
 
 
 func setup(p_game: Game, p_clip: Dictionary) -> void:
@@ -56,6 +60,7 @@ func _ready() -> void:
 	game.camera.v_offset = 0.0
 	_show_frame(0.0)
 	_dev_screenshot()
+	_dev_gif()
 
 
 func duration() -> float:
@@ -210,11 +215,21 @@ func _build_overlay() -> void:
 		_buttons.append(b)
 
 
+	var gif := Button.new()
+	gif.text = tr("SAVE_GIF")
+	gif.focus_mode = Control.FOCUS_NONE
+	gif.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gif.custom_minimum_size.y = 88
+	gif.pressed.connect(func():
+		Sfx.play("ui")
+		_export_gif())
+	row.add_child(gif)
+	_buttons.append(gif)
 # --- Playing -----------------------------------------------------------------
 
 
 func _process(delta: float) -> void:
-	if _stopped:
+	if _stopped or _exporting:
 		return
 	_clock += delta
 	if _clock > duration() + HOLD:
@@ -404,4 +419,56 @@ func _dev_screenshot() -> void:
 	img.convert(Image.FORMAT_RGBA8)
 	img.save_png(path)
 	print("SCREENSHOT ", path)
+	get_tree().quit()
+
+
+## Captures the clip frame by frame (small, 10 frames a second) and saves a GIF.
+## Encoding runs on a worker thread on PC and Android; Web has no threads.
+func _export_gif() -> void:
+	if _exporting or _stopped:
+		return
+	_exporting = true
+	_layer.visible = false
+	var clock_was := _clock
+	_frame = 0
+	var count := clampi(ceili(duration() * GIF_FPS) + 1, 2, GIF_MAX_FRAMES)
+	var frames: Array = []
+	var height := 0
+	for i in count:
+		_clock = float(i) / GIF_FPS
+		_show_frame(0.0)
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		if height == 0:
+			height = maxi(1, roundi(float(GIF_WIDTH) * img.get_height() / img.get_width()))
+		img.resize(GIF_WIDTH, height, Image.INTERPOLATE_BILINEAR)
+		frames.append(img.get_data())
+	_clock = clock_was
+	_frame = 0
+	_show_frame(0.0)
+	_layer.visible = true
+	var delay := roundi(100.0 / GIF_FPS)
+	var result := [PackedByteArray()]
+	if OS.has_feature("web"):
+		result[0] = GifEncoder.encode(GIF_WIDTH, height, delay, frames)
+	else:
+		var task := WorkerThreadPool.add_task(func(): result[0] = GifEncoder.encode(GIF_WIDTH, height, delay, frames))
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+	var stamp := int(Time.get_unix_time_from_system())
+	var saved := ReplayGif.save(result[0], "openhole-%d.gif" % stamp)
+	_exporting = false
+	if game.hud != null:
+		game.hud.notice((tr("GIF_SAVED") % saved) if not saved.is_empty() else tr("GIF_FAILED"), 4.0)
+
+
+## `--replay --gif`: writes the replay GIF and ends the dev run.
+func _dev_gif() -> void:
+	if not "--replay" in OS.get_cmdline_user_args() or not "--gif" in OS.get_cmdline_user_args():
+		return
+	await get_tree().create_timer(1.0).timeout
+	await _export_gif()
+	print("GIF_END seconds=%.1f" % duration())
 	get_tree().quit()
