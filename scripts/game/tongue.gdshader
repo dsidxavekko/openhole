@@ -2,7 +2,7 @@ shader_type spatial;
 // Tongues of the Maw skin: one mesh for all of them, bent along a quadratic
 // curve per tongue. UV.x = 0..1 along the tongue, UV.y = angle around it (0..1),
 // UV2.x = tongue index.
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 
 const int TONGUES = 6;
 

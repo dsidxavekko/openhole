@@ -1,7 +1,7 @@
 shader_type spatial;
 // Two eyes with flat pupils looking up from the deep of the Octopus skin; they
 // blink now and then.
-render_mode unshaded, shadows_disabled;
+render_mode unshaded, fog_disabled, shadows_disabled;
 
 void fragment() {
 	float shut = smoothstep(0.93, 0.99, sin(TIME * 1.1));

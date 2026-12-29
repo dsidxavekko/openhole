@@ -2,7 +2,7 @@ shader_type spatial;
 // Tentacles of the Octopus skin: one mesh for all of them. Each runs along a
 // quadratic curve from the depth to its wrist and ends in a flat curl. UV.x =
 // 0..1 along the arm, UV.y = angle around it (0..1), UV2.x = arm index.
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 
 const int ARMS = 8;
 const float CURL_FROM = 0.62;

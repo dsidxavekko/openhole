@@ -1,6 +1,6 @@
 shader_type spatial;
 // Inside walls of a hole: dark, fading to black with depth.
-render_mode unshaded, cull_front;
+render_mode unshaded, cull_front, fog_disabled;
 
 uniform vec3 tint : source_color = vec3(0.10, 0.08, 0.14);
 

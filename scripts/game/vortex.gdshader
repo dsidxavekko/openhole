@@ -1,7 +1,7 @@
 shader_type spatial;
 // Black hole skin, see SkinMeshes.vortex(). UV = (distance in hole radii,
 // angle 0..1), UV2.x = 1 on the disc over the rim.
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled, depth_draw_never;
 
 uniform float phase = 0.0;  // 0..1, one step of the swirl
 uniform float glow = 1.0;

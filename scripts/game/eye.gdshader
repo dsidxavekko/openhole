@@ -1,7 +1,7 @@
 shader_type spatial;
 // Eyeball of the Eye skin: a dome with everything painted on it. The iris sits
 // where the dome faces the gaze; the lids cover it in the dome's own space.
-render_mode unshaded, shadows_disabled;
+render_mode unshaded, fog_disabled, shadows_disabled;
 
 uniform vec2 gaze = vec2(0.0);  // -1..1 towards what it looks at (x, z)
 uniform float open : hint_range(0.0, 1.0) = 1.0;
