@@ -294,5 +294,6 @@ WEATHER_WIND,Strong wind: traffic speeds up,Сильний вітер: маши�
 STORM_START,Hurricane! Points are being blown away,Ураган! Очки здуває з дірок
 STORM_END,The storm has passed,Ураган минув
 SAVE_GIF,GIF,GIF
+GIF_SAVING,Saving the GIF…,Зберігаю GIF…
 GIF_SAVED,GIF saved: %s,GIF збережено: %s
 GIF_FAILED,Could not save the GIF,Не вдалося зберегти GIF

@@ -59,7 +59,7 @@ theme was SHIFT.
 - **Weather:** some matches bring fog, rain or a wind that speeds up the traffic. Now and then a
   hurricane crosses the city and blows points out of every hole it covers, unless you Shift.
 - **Best-moment replay:** after a match, watch five seconds of your biggest bite or finest kill,
-  and save it as an animated GIF.
+  and save it as an animated GIF, or share it straight from the phone.
 - **A ghost of your best run** to race in Solo and the Daily challenge.
 - **Six power-ups:** magnet, speed, giant, shield, extra time and freeze.
 - **Perks** before a match, if you want one: a longer Shift, a head start or a stronger magnet.

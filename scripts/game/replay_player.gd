@@ -22,6 +22,7 @@ var _world: Node3D
 var _layer: CanvasLayer
 var _badge: Control
 var _buttons: Array[Button] = []
+var _message: Label
 var _hidden: Array[Node3D] = []
 var _holes: Array[Hole] = []
 ## Per track: {node, born, gone, frames, offsets, cursor, shrink}.
@@ -191,6 +192,10 @@ func _build_overlay() -> void:
 	top.add_child(title)
 	_badge = title
 	top.add_child(UiTheme.label(tr("REPLAY_SKIP"), 24, HORIZONTAL_ALIGNMENT_CENTER, 600))
+	# The HUD is hidden during the replay, so the GIF result is told here.
+	_message = UiTheme.label("", 26, HORIZONTAL_ALIGNMENT_CENTER, 700)
+	_message.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	top.add_child(_message)
 
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -384,6 +389,8 @@ func _input(event: InputEvent) -> void:
 			if b.get_global_rect().has_point(event.position):
 				return
 	get_viewport().set_input_as_handled()
+	if _exporting:
+		return
 	# Leave on release, so the rest of this press reaches nothing underneath.
 	if event.is_pressed():
 		if not event.is_echo():
@@ -448,6 +455,9 @@ func _export_gif() -> void:
 	_frame = 0
 	_show_frame(0.0)
 	_layer.visible = true
+	_message.text = tr("GIF_SAVING")
+	for b in _buttons:
+		b.disabled = true
 	var delay := roundi(100.0 / GIF_FPS)
 	var result := [PackedByteArray()]
 	if OS.has_feature("web"):
@@ -460,8 +470,14 @@ func _export_gif() -> void:
 	var stamp := int(Time.get_unix_time_from_system())
 	var saved := ReplayGif.save(result[0], "openhole-%d.gif" % stamp)
 	_exporting = false
-	if game.hud != null:
-		game.hud.notice((tr("GIF_SAVED") % saved) if not saved.is_empty() else tr("GIF_FAILED"), 4.0)
+	for b in _buttons:
+		b.disabled = false
+	if saved.is_empty() or (ReplayGif.can_share() and not ReplayGif.share(saved)):
+		_message.text = tr("GIF_FAILED")
+	elif ReplayGif.can_share():
+		_message.text = ""
+	else:
+		_message.text = tr("GIF_SAVED") % saved
 
 
 ## `--replay --gif`: writes the replay GIF and ends the dev run.
